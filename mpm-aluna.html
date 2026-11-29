@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seu Mapa de Posicionamento Magnético · Patrícia Lamirrer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="quiz-mpm-engine.js"></script>
+<style>
+  :root{
+    --terracota:#A9552F;
+    --terracota-escuro:#6B4A36;
+    --creme:#FBF6EE;
+    --creme2:#F5EBDC;
+    --bege:#D9C4AC;
+    --marrom:#3A2A20;
+    --marrom-suave:#6B4A36;
+    --acento:#B5342A;
+    --branco:#FFFFFF;
+    --erro:#B23B3B;
+    --sombra: 0 10px 30px rgba(59,42,32,0.12);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background-color: var(--creme);
+    background-image:
+      linear-gradient(180deg, rgba(251,246,238,0.5) 0%, rgba(245,235,220,0.5) 100%),
+      url('fundo-mpm-abstrato.jpg');
+    background-size: cover, cover;
+    background-position: center, center;
+    background-repeat: no-repeat, no-repeat;
+    background-attachment: fixed, fixed;
+    color:var(--marrom);
+    font-family:Arial, Helvetica, sans-serif;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  h1,h2,h3,.serif{
+    font-family:'Playfair Display', Georgia, serif;
+    font-style:italic;
+  }
+  .brand-title{
+    font-family:'Oswald', Arial, sans-serif;
+    font-style:normal;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:1px;
+  }
+  .brand-subtitle{
+    font-family:'Playfair Display', Georgia, serif;
+    font-style:italic;
+    font-weight:500;
+    color:var(--marrom-suave);
+    font-size:18px;
+    margin-top:4px;
+  }
+  #app{
+    position:relative;
+    z-index:1;
+    max-width:720px;
+    margin:0 auto;
+    padding:32px 20px 100px;
+  }
+  .card{
+    background:var(--branco);
+    border-radius:18px;
+    box-shadow:var(--sombra);
+    padding:36px 30px;
+  }
+  .brand{
+    text-align:center;
+    margin-bottom:22px;
+  }
+  .brand .kicker{
+    letter-spacing:2px;
+    text-transform:uppercase;
+    font-size:12px;
+    color:var(--terracota-escuro);
+    font-weight:bold;
+  }
+  .intro-text{
+    font-size:15.5px;
+    line-height:1.7;
+    color:var(--marrom-suave);
+    text-align:left;
+  }
+  .btn{
+    display:inline-block;
+    background:var(--terracota);
+    color:#fff;
+    border:none;
+    padding:14px 26px;
+    border-radius:999px;
+    font-size:15px;
+    font-weight:bold;
+    cursor:pointer;
+    transition:background .15s ease, transform .1s ease;
+  }
+  .btn:hover{background:var(--terracota-escuro);}
+  .btn:disabled{background:#D8C9B8;cursor:not-allowed;}
+  .btn-secondary{
+    background:transparent;
+    color:var(--marrom-suave);
+    border:1px solid #D8C9B8;
+  }
+  .btn-secondary:hover{background:#f2ece0;}
+  .btn-row{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    margin-top:26px;
+    gap:12px;
+  }
+  .error-msg{
+    color:var(--erro);
+    font-size:13px;
+    margin-top:16px;
+    text-align:center;
+  }
+  .progress-wrap{
+    margin-bottom:22px;
+  }
+  .progress-label{
+    font-size:12px;
+    color:var(--marrom-suave);
+    text-transform:uppercase;
+    letter-spacing:1px;
+    margin-bottom:8px;
+  }
+  .progress-bar{
+    height:6px;
+    background:#EAE0D0;
+    border-radius:999px;
+    overflow:hidden;
+  }
+  .progress-bar-fill{
+    height:100%;
+    background:linear-gradient(90deg, var(--acento), var(--terracota));
+    transition:width .3s ease;
+  }
+  .question-text{
+    font-size:19px;
+    line-height:1.4;
+    margin:4px 0 22px;
+    color:var(--marrom);
+  }
+  .options{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .option{
+    border:1.5px solid #E2D5C2;
+    border-radius:12px;
+    padding:14px 16px;
+    cursor:pointer;
+    font-size:15px;
+    line-height:1.45;
+    background:#FFFDF9;
+    transition:border-color .12s ease, background .12s ease;
+  }
+  .option:hover{border-color:var(--acento);}
+  .option.selected{
+    border-color:var(--terracota);
+    background:#FBF1E9;
+    font-weight:bold;
+  }
+  .processing{
+    text-align:center;
+    padding:60px 0;
+  }
+  .result-block{
+    margin-bottom:22px;
+    padding:20px;
+    border-radius:14px;
+    background:#FBF6EE;
+    border:1px solid #EAD9BC;
+  }
+  .result-block h3{
+    color:var(--terracota-escuro);
+    font-size:20px;
+    margin:0 0 4px;
+  }
+  .result-block .tag{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    color:var(--marrom-suave);
+  }
+  .result-block p{
+    line-height:1.65;
+    font-size:15px;
+    margin-top:10px;
+  }
+  .bridge-note{
+    font-style:italic;
+    text-align:center;
+    color:var(--marrom-suave);
+    line-height:1.6;
+    margin-top:24px;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">Carregando…</div>
+
+<script>
+const SUPABASE_URL = "https://dofnfgozwqrtsdwclkbk.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_Ka_Sb_8nsyzmlCjY5ijTDw_hk50lX0T";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+function firstSentence(text){
+  const i = String(text||"").indexOf(".");
+  return i === -1 ? text : text.slice(0, i+1);
+}
+
+const App = {
+
+  async init(){
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if(!session){
+      this.renderLogin();
+      return;
+    }
+    this.email = session.user.email;
+    console.log("[MPM] sessão autenticada como:", this.email);
+
+    const { data: rows, error } = await supabaseClient
+      .from("mpm_aluna_acesso")
+      .select("*")
+      .eq("email", this.email)
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    console.log("[MPM] resultado da consulta:", { rows, error });
+
+    const acesso = rows && rows[0];
+
+    if(error || !acesso){
+      const detalhe = error ? (error.message || JSON.stringify(error)) : ("nenhuma linha encontrada na tabela com o e-mail \"" + this.email + "\" (confira se é exatamente esse o e-mail cadastrado)");
+      this.renderMessage("Acesso não encontrado", "Não encontramos seu acesso ao MPM. Detalhe técnico: " + detalhe);
+      return;
+    }
+    this.acesso = acesso;
+
+    if(acesso.respondeu){
+      if(acesso.resposta_id){
+        const { data: resposta } = await supabaseClient
+          .from("mpm_respostas")
+          .select("alma_dominante, externa_dominante")
+          .eq("id", acesso.resposta_id)
+          .single();
+        this.renderDiagnostico(resposta ? resposta.alma_dominante : null, resposta ? resposta.externa_dominante : null);
+      } else {
+        this.renderMessage("Resposta já enviada", "Seu diagnóstico já foi entregue. Fala com a Patrícia pra ver os detalhes na sua sessão.");
+      }
+      return;
+    }
+
+    if(new Date(acesso.expira_em) < new Date()){
+      this.renderMessage("Seu prazo encerrou", "Seus 15 dias de acesso já passaram. Fala com a Patrícia pra seguir com o seu Mapa de Posicionamento Magnético.");
+      return;
+    }
+
+    this.state = {
+      step: "intro",
+      negocio: {},
+      soulAnswers: new Array(SOUL_QUESTIONS.length).fill(null),
+      externalAnswers: new Array(EXTERNAL_QUESTIONS.length).fill(null),
+      soulIdx: 0,
+      externalIdx: 0
+    };
+    this.render();
+  },
+
+  renderLogin(){
+    document.getElementById("app").innerHTML = `
+    <div class="card">
+      <div class="brand">
+        <div class="kicker">Patrícia Lamirrer · Mapa de Posicionamento Magnético</div>
+        <h1 class="brand-title" style="font-size:22px;">Acesse seu Mapa</h1>
+      </div>
+      <div class="intro-text" style="text-align:center;">
+        <p>Digite o e-mail que você usou na compra. A gente manda um link de acesso rapidinho.</p>
+      </div>
+      <div style="margin:18px 0;">
+        <input id="login_email" type="email" placeholder="seu@email.com" style="width:100%; padding:12px 14px; border-radius:10px; border:1.5px solid #E2D5C2; font-size:15px;">
+      </div>
+      <div id="login-msg" class="error-msg"></div>
+      <div class="btn-row">
+        <button class="btn" onclick="App.sendMagicLink()">Enviar link de acesso</button>
+      </div>
+    </div>`;
+  },
+
+  async sendMagicLink(){
+    const email = document.getElementById("login_email").value.trim();
+    const msg = document.getElementById("login-msg");
+    if(!email){ msg.innerText = "Digite um e-mail válido."; return; }
+    const { error } = await supabaseClient.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.href }
+    });
+    if(error){
+      msg.innerText = "Não foi possível enviar o link agora. Tenta de novo em instantes.";
+      return;
+    }
+    msg.style.color = "var(--terracota-escuro)";
+    msg.innerText = "Link enviado! Confere seu e-mail (e a caixa de spam) e clica nele pra entrar.";
+  },
+
+  renderMessage(title, body){
+    document.getElementById("app").innerHTML = `
+    <div class="card">
+      <div class="brand">
+        <div class="kicker">Patrícia Lamirrer · Mapa de Posicionamento Magnético</div>
+        <h1 class="brand-title" style="font-size:22px;">${escapeHtml(title)}</h1>
+      </div>
+      <div class="intro-text" style="text-align:center;">${escapeHtml(body)}</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="App.logout()">Sair / trocar de conta</button>
+      </div>
+    </div>`;
+  },
+
+  render(){
+    const el = document.getElementById("app");
+    const s = this.state.step;
+    if(s === "intro") el.innerHTML = this.renderIntro();
+    else if(s === "negocio") el.innerHTML = this.renderNegocio();
+    else if(s === "soul" || s === "external") el.innerHTML = this.renderQuestion(s);
+    else if(s === "processing") { el.innerHTML = `<div class="card processing"><h2 class="serif">Lendo sua essência…</h2></div>`; this.finish(); }
+  },
+
+  renderIntro(){
+    return `
+    <div class="card">
+      <div class="brand">
+        <div class="kicker">Patrícia Lamirrer · Lamirrer Brand Boutique</div>
+        <h1 class="brand-title">Mapa de Posicionamento Magnético</h1>
+        <div class="brand-subtitle">vamos descobrir sua essência?</div>
+      </div>
+      <div class="intro-text">
+        <p>Oi, ${escapeHtml(this.acesso.nome)}! Você vai passar por duas etapas: uma sobre sua essência interior, outra sobre como o mundo te percebe.</p>
+        <p>No final, você já recebe uma primeira pista do seu mapa — o desenho completo, com todas as camadas, a gente monta juntas na sua sessão.</p>
+        <p><em>Respira fundo. Responde com intuição.</em></p>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="App.goTo('negocio')">Começar</button>
+      </div>
+    </div>`;
+  },
+
+  renderNegocio(){
+    const n = this.state.negocio;
+    const fields = NEGOCIO_QUESTIONS.map(nq => `
+      <div style="margin-bottom:18px;">
+        <label style="display:block; font-size:13px; font-weight:bold; margin-bottom:6px;">${escapeHtml(nq.label)}</label>
+        <textarea id="ng_${nq.key}" rows="3" style="width:100%; padding:12px 14px; border-radius:10px; border:1.5px solid #E2D5C2; font-size:15px; font-family:Arial, sans-serif;" placeholder="Escreva aqui...">${escapeHtml(n[nq.key]||"")}</textarea>
+      </div>
+    `).join("");
+    return `
+    <div class="card">
+      <div class="brand">
+        <div class="kicker">Antes do quiz</div>
+        <h1 class="serif" style="font-size:22px;">Agora fala um pouco do seu negócio</h1>
+      </div>
+      ${fields}
+      <div id="negocio-error" class="error-msg"></div>
+      <div class="btn-row">
+        <button class="btn" onclick="App.submitNegocio()">Ir para o quiz</button>
+      </div>
+    </div>`;
+  },
+
+  submitNegocio(){
+    const values = {};
+    let missing = false;
+    NEGOCIO_QUESTIONS.forEach(nq => {
+      const v = document.getElementById("ng_"+nq.key).value.trim();
+      values[nq.key] = v;
+      if(!v) missing = true;
+    });
+    if(missing){
+      document.getElementById("negocio-error").innerText = "Por favor, responda todas as perguntas antes de continuar.";
+      return;
+    }
+    this.state.negocio = values;
+    this.state.step = "soul";
+    this.render();
+  },
+
+  renderQuestion(part){
+    const isSoul = part === "soul";
+    const questions = isSoul ? SOUL_QUESTIONS : EXTERNAL_QUESTIONS;
+    const idx = isSoul ? this.state.soulIdx : this.state.externalIdx;
+    const answers = isSoul ? this.state.soulAnswers : this.state.externalAnswers;
+    const q = questions[idx];
+    const totalQ = questions.length;
+    const overallDone = (isSoul ? idx : SOUL_QUESTIONS.length + idx);
+    const overallTotal = SOUL_QUESTIONS.length + EXTERNAL_QUESTIONS.length;
+    const pct = Math.round((overallDone / overallTotal) * 100);
+
+    const optionsHtml = q.options.map((opt, i) => `
+      <div class="option ${answers[idx]===i ? 'selected':''}" onclick="App.selectOption('${part}', ${i})">
+        ${escapeHtml(opt.t)}
+      </div>
+    `).join("");
+
+    return `
+    <div class="card">
+      <div class="progress-wrap">
+        <div class="progress-label">Etapa ${isSoul ? "1" : "2"} de 2 · Pergunta ${idx+1} de ${totalQ}</div>
+        <div class="progress-bar"><div class="progress-bar-fill" style="width:${pct}%;"></div></div>
+      </div>
+      <div class="question-text">${escapeHtml(q.q)}</div>
+      <div class="options">${optionsHtml}</div>
+    </div>`;
+  },
+
+  selectOption(part, i){
+    if(part === "soul") this.state.soulAnswers[this.state.soulIdx] = i;
+    else this.state.externalAnswers[this.state.externalIdx] = i;
+
+    const questions = part === "soul" ? SOUL_QUESTIONS : EXTERNAL_QUESTIONS;
+    const idx = part === "soul" ? this.state.soulIdx : this.state.externalIdx;
+
+    setTimeout(() => {
+      if(part === "soul"){
+        if(idx < questions.length-1){ this.state.soulIdx++; }
+        else { this.state.step = "external"; }
+      } else {
+        if(idx < questions.length-1){ this.state.externalIdx++; }
+        else { this.state.step = "processing"; }
+      }
+      this.render();
+    }, 200);
+  },
+
+  async finish(){
+    const soulScores = scoreOf(this.state.soulAnswers, SOUL_QUESTIONS);
+    const externalScores = scoreOf(this.state.externalAnswers, EXTERNAL_QUESTIONS);
+    const soulDominant = dominant(soulScores);
+    const externalDominant = dominant(externalScores);
+    const soulComplementares = getComplementares(soulScores, soulDominant);
+    const externalComplementares = getComplementares(externalScores, externalDominant);
+    const externalDominantDisplay = displayName(externalDominant);
+
+    const negocioObj = {};
+    NEGOCIO_QUESTIONS.forEach(nq => { negocioObj[nq.key] = this.state.negocio[nq.key] || ""; });
+
+    const { data: resposta, error } = await supabaseClient
+      .from("mpm_respostas")
+      .insert({
+        nome: this.acesso.nome,
+        email: this.acesso.email,
+        whatsapp: this.acesso.whatsapp,
+        instagram: "",
+        area: "",
+        negocio: negocioObj,
+        alma_dominante: soulDominant,
+        alma_scores: soulScores,
+        alma_complementares: soulComplementares,
+        externa_dominante: externalDominantDisplay,
+        externa_scores: externalScores,
+        externa_complementares: externalComplementares
+      })
+      .select()
+      .single();
+
+    if(error){
+      this.renderMessage("Algo deu errado", "Não foi possível salvar sua resposta agora. Tenta de novo em instantes ou fala com a Patrícia.");
+      return;
+    }
+
+    await supabaseClient
+      .from("mpm_aluna_acesso")
+      .update({ respondeu: true, resposta_id: resposta.id, diagnostico_entregue: true })
+      .eq("id", this.acesso.id);
+
+    this.renderDiagnostico(soulDominant, externalDominantDisplay);
+  },
+
+  renderDiagnostico(almaDominante, externaDominante){
+    const almaLinha = firstSentence(SOUL_INFO[almaDominante] || "");
+    const externaKey = externaDominante === "Amante" ? "Amante Externa" : externaDominante;
+    const externaLinha = firstSentence(EXTERNAL_INFO[externaKey] || "");
+
+    document.getElementById("app").innerHTML = `
+    <div class="card">
+      <div class="brand">
+        <div class="kicker">Patrícia Lamirrer · Mapa de Posicionamento Magnético</div>
+        <h1 class="brand-title" style="font-size:22px;">${escapeHtml(this.acesso.nome)}, seu mapa começou a aparecer</h1>
+      </div>
+      <div class="result-block">
+        <div class="tag">Essência interna</div>
+        <h3>${escapeHtml(almaDominante || "")}</h3>
+        <p>${escapeHtml(almaLinha)}</p>
+      </div>
+      <div class="result-block">
+        <div class="tag">Como você se apresenta pro mundo</div>
+        <h3>${escapeHtml(externaDominante || "")}</h3>
+        <p>${escapeHtml(externaLinha)}</p>
+      </div>
+      <div class="bridge-note">Isso é só a ponta do seu mapa. Os complementares, as sombras e o desenho completo da sua presença a gente monta juntas na sua sessão.</div>
+    </div>`;
+  },
+
+  goTo(step){ this.state.step = step; this.render(); },
+
+  async logout(){
+    await supabaseClient.auth.signOut();
+    this.renderLogin();
+  }
+};
+
+App.init();
+</script>
+</body>
+</html>
