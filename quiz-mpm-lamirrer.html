@@ -382,6 +382,7 @@ const state = {
   step: "intro",
   lead: { nome:"", email:"", whatsapp:"", instagram:"", area:"" },
   negocio: {},
+  negocioPage: 0,
   soulAnswers: new Array(SOUL_QUESTIONS.length).fill(null),
   externalAnswers: new Array(EXTERNAL_QUESTIONS.length).fill(null),
   soulIdx: 0,
@@ -508,41 +509,60 @@ const App = {
 
   renderNegocio(){
     const n = state.negocio;
-    const fields = NEGOCIO_QUESTIONS.map(nq => `
+    const page = state.negocioPage || 0;
+    const metade = Math.ceil(NEGOCIO_QUESTIONS.length / 2);
+    const perguntasPagina = page === 0 ? NEGOCIO_QUESTIONS.slice(0, metade) : NEGOCIO_QUESTIONS.slice(metade);
+
+    const fields = perguntasPagina.map(nq => `
       <div class="field">
         <label>${escapeHtml(nq.label)}</label>
         <textarea id="ng_${nq.key}" rows="3" placeholder="Escreva aqui...">${escapeHtml(n[nq.key]||"")}</textarea>
       </div>
     `).join("");
+
     return `
     <div class="card">
       <div class="brand">
-        <div class="kicker">Antes do quiz</div>
+        <div class="kicker">Antes do quiz · Parte ${page+1} de 2</div>
         <h1 style="font-size:22px;">Agora fala um pouco do seu negócio</h1>
       </div>
       ${fields}
       <div id="negocio-error" class="error-msg"></div>
       <div class="btn-row">
-        <button class="btn btn-secondary" onclick="App.goTo('lead')">Voltar</button>
-        <button class="btn" onclick="App.submitNegocio()">Ir para o quiz</button>
+        <button class="btn btn-secondary" onclick="App.negocioVoltar()">Voltar</button>
+        <button class="btn" onclick="App.submitNegocioPagina()">${page === 0 ? "Continuar" : "Ir para o quiz"}</button>
       </div>
     </div>`;
   },
 
-  submitNegocio(){
-    const values = {};
+  negocioVoltar(){
+    if((state.negocioPage || 0) === 0){ this.goTo("lead"); return; }
+    state.negocioPage = 0;
+    this.render();
+  },
+
+  submitNegocioPagina(){
+    const page = state.negocioPage || 0;
+    const metade = Math.ceil(NEGOCIO_QUESTIONS.length / 2);
+    const perguntasPagina = page === 0 ? NEGOCIO_QUESTIONS.slice(0, metade) : NEGOCIO_QUESTIONS.slice(metade);
+
     let missing = false;
-    NEGOCIO_QUESTIONS.forEach(nq => {
+    perguntasPagina.forEach(nq => {
       const v = document.getElementById("ng_"+nq.key).value.trim();
-      values[nq.key] = v;
+      state.negocio[nq.key] = v;
       if(!v) missing = true;
     });
     if(missing){
       document.getElementById("negocio-error").innerText = "Por favor, responda todas as perguntas antes de continuar.";
       return;
     }
-    state.negocio = values;
-    this.goTo("soulIntro");
+
+    if(page === 0){
+      state.negocioPage = 1;
+      this.render();
+    } else {
+      this.goTo("soulIntro");
+    }
   },
 
   renderQuestion(part){
@@ -776,6 +796,7 @@ const App = {
         <div>
           <button class="pill-btn" onclick="App.exportCsv()">Exportar CSV</button>
           <button class="pill-btn" onclick="document.getElementById('admin-overlay').remove()">Fechar</button>
+          <button class="pill-btn" onclick="App.logoutAdmin()">Sair</button>
         </div>
         <table class="admin-table">
           <thead><tr>
@@ -803,6 +824,11 @@ const App = {
     a.href = url; a.download = "respostas-mpm-quiz.csv";
     a.click();
     URL.revokeObjectURL(url);
+  },
+
+  async logoutAdmin(){
+    await supabaseClient.auth.signOut();
+    document.getElementById("admin-overlay").remove();
   }
 };
 

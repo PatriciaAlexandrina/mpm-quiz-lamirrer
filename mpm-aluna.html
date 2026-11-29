@@ -269,6 +269,7 @@ const App = {
     this.state = {
       step: "intro",
       negocio: {},
+      negocioPage: 0,
       soulAnswers: new Array(SOUL_QUESTIONS.length).fill(null),
       externalAnswers: new Array(EXTERNAL_QUESTIONS.length).fill(null),
       soulIdx: 0,
@@ -393,7 +394,11 @@ const App = {
 
   renderNegocio(){
     const n = this.state.negocio;
-    const fields = NEGOCIO_QUESTIONS.map(nq => `
+    const page = this.state.negocioPage || 0;
+    const metade = Math.ceil(NEGOCIO_QUESTIONS.length / 2);
+    const perguntasPagina = page === 0 ? NEGOCIO_QUESTIONS.slice(0, metade) : NEGOCIO_QUESTIONS.slice(metade);
+
+    const fields = perguntasPagina.map(nq => `
       <div style="margin-bottom:18px;">
         <label style="display:block; font-size:13px; font-weight:bold; margin-bottom:6px;">${escapeHtml(nq.label)}</label>
         <textarea id="ng_${nq.key}" rows="3" style="width:100%; padding:12px 14px; border-radius:10px; border:1.5px solid #E2D5C2; font-size:15px; font-family:Arial, sans-serif;" placeholder="Escreva aqui...">${escapeHtml(n[nq.key]||"")}</textarea>
@@ -402,30 +407,44 @@ const App = {
     return `
     <div class="card">
       <div class="brand">
-        <div class="kicker">Antes do quiz</div>
+        <div class="kicker">Antes do quiz · Parte ${page+1} de 2</div>
         <h1 class="serif" style="font-size:22px;">Agora fala um pouco do seu negócio</h1>
       </div>
       ${fields}
       <div id="negocio-error" class="error-msg"></div>
       <div class="btn-row">
-        <button class="btn" onclick="App.submitNegocio()">Ir para o quiz</button>
+        ${page === 1 ? '<button class="btn btn-secondary" onclick="App.negocioVoltar()">Voltar</button>' : ''}
+        <button class="btn" onclick="App.submitNegocioPagina()">${page === 0 ? "Continuar" : "Ir para o quiz"}</button>
       </div>
     </div>`;
   },
 
-  submitNegocio(){
-    const values = {};
+  negocioVoltar(){
+    this.state.negocioPage = 0;
+    this.render();
+  },
+
+  submitNegocioPagina(){
+    const page = this.state.negocioPage || 0;
+    const metade = Math.ceil(NEGOCIO_QUESTIONS.length / 2);
+    const perguntasPagina = page === 0 ? NEGOCIO_QUESTIONS.slice(0, metade) : NEGOCIO_QUESTIONS.slice(metade);
+
     let missing = false;
-    NEGOCIO_QUESTIONS.forEach(nq => {
+    perguntasPagina.forEach(nq => {
       const v = document.getElementById("ng_"+nq.key).value.trim();
-      values[nq.key] = v;
+      this.state.negocio[nq.key] = v;
       if(!v) missing = true;
     });
     if(missing){
       document.getElementById("negocio-error").innerText = "Por favor, responda todas as perguntas antes de continuar.";
       return;
     }
-    this.state.negocio = values;
+
+    if(page === 0){
+      this.state.negocioPage = 1;
+      this.render();
+      return;
+    }
     this.state.step = "soul";
     this.render();
   },
