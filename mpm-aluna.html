@@ -285,14 +285,14 @@ const App = {
         <h1 class="brand-title" style="font-size:22px;">Acesse seu Mapa</h1>
       </div>
       <div class="intro-text" style="text-align:center;">
-        <p>Digite o e-mail que você usou na compra. A gente manda um link de acesso rapidinho.</p>
+        <p>Digite o e-mail que você usou na compra. A gente manda um código de 6 dígitos rapidinho.</p>
       </div>
       <div style="margin:18px 0;">
         <input id="login_email" type="email" placeholder="seu@email.com" style="width:100%; padding:12px 14px; border-radius:10px; border:1.5px solid #E2D5C2; font-size:15px;">
       </div>
       <div id="login-msg" class="error-msg"></div>
       <div class="btn-row">
-        <button class="btn" onclick="App.sendMagicLink()">Enviar link de acesso</button>
+        <button class="btn" onclick="App.sendMagicLink()">Enviar código de acesso</button>
       </div>
     </div>`;
   },
@@ -301,16 +301,49 @@ const App = {
     const email = document.getElementById("login_email").value.trim();
     const msg = document.getElementById("login-msg");
     if(!email){ msg.innerText = "Digite um e-mail válido."; return; }
-    const { error } = await supabaseClient.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.href }
-    });
+    const { error } = await supabaseClient.auth.signInWithOtp({ email });
     if(error){
-      msg.innerText = "Não foi possível enviar o link agora. Tenta de novo em instantes.";
+      msg.innerText = "Não foi possível enviar o código agora. Tenta de novo em instantes.";
       return;
     }
-    msg.style.color = "var(--terracota-escuro)";
-    msg.innerText = "Link enviado! Confere seu e-mail (e a caixa de spam) e clica nele pra entrar.";
+    this.pendingEmail = email;
+    this.renderCodeEntry();
+  },
+
+  renderCodeEntry(){
+    document.getElementById("app").innerHTML = `
+    <div class="card">
+      <div class="brand">
+        <div class="kicker">Patrícia Lamirrer · Mapa de Posicionamento Magnético</div>
+        <h1 class="brand-title" style="font-size:22px;">Digite o código</h1>
+      </div>
+      <div class="intro-text" style="text-align:center;">
+        <p>Mandamos um código de 6 dígitos pra <strong>${escapeHtml(this.pendingEmail)}</strong>. Confere seu e-mail (e o spam) e digita aqui.</p>
+      </div>
+      <div style="margin:18px 0;">
+        <input id="login_code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" style="width:100%; padding:12px 14px; border-radius:10px; border:1.5px solid #E2D5C2; font-size:22px; letter-spacing:6px; text-align:center;">
+      </div>
+      <div id="login-msg" class="error-msg"></div>
+      <div class="btn-row">
+        <button class="btn" onclick="App.verifyCode()">Entrar</button>
+      </div>
+    </div>`;
+  },
+
+  async verifyCode(){
+    const token = document.getElementById("login_code").value.trim();
+    const msg = document.getElementById("login-msg");
+    if(!token){ msg.innerText = "Digite o código recebido por e-mail."; return; }
+    const { error } = await supabaseClient.auth.verifyOtp({
+      email: this.pendingEmail,
+      token,
+      type: "email"
+    });
+    if(error){
+      msg.innerText = "Código incorreto ou expirado. Confere e tenta de novo.";
+      return;
+    }
+    this.init();
   },
 
   renderMessage(title, body){
