@@ -385,6 +385,9 @@ const App = {
       <div class="btn-row">
         <button class="btn" onclick="App.goTo('negocio')">Começar</button>
       </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="btn btn-secondary" onclick="App.logout()" style="font-size:12px; padding:8px 16px;">Não é você? Sair</button>
+      </div>
     </div>`;
   },
 
@@ -540,6 +543,9 @@ const App = {
         <p>${escapeHtml(externaLinha)}</p>
       </div>
       <div class="bridge-note">Isso é só a ponta do seu mapa. Os complementares, as sombras e o desenho completo da sua presença a gente monta juntas na sua sessão.</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="App.logout()">Sair</button>
+      </div>
     </div>`;
   },
 
