@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Seu Mapa de Posicionamento Magnético · Patrícia Lamirrer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Oswald:wght@600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="quiz-mpm-engine.js"></script>
 <style>
@@ -142,7 +142,9 @@
     transition:width .3s ease;
   }
   .question-text{
-    font-size:19px;
+    font-family:'Montserrat', Arial, sans-serif;
+    font-size:21px;
+    font-weight:600;
     line-height:1.4;
     margin:4px 0 22px;
     color:var(--marrom);
@@ -157,7 +159,8 @@
     border-radius:12px;
     padding:14px 16px;
     cursor:pointer;
-    font-size:15px;
+    font-family:'Montserrat', Arial, sans-serif;
+    font-size:16px;
     line-height:1.45;
     background:#FFFDF9;
     transition:border-color .12s ease, background .12s ease;
@@ -395,39 +398,45 @@ const App = {
   renderNegocio(){
     const n = this.state.negocio;
     const page = this.state.negocioPage || 0;
-    const metade = Math.ceil(NEGOCIO_QUESTIONS.length / 2);
-    const perguntasPagina = page === 0 ? NEGOCIO_QUESTIONS.slice(0, metade) : NEGOCIO_QUESTIONS.slice(metade);
+    const PAGE_SIZE = 2;
+    const totalPaginas = Math.ceil(NEGOCIO_QUESTIONS.length / PAGE_SIZE);
+    const perguntasPagina = NEGOCIO_QUESTIONS.slice(page*PAGE_SIZE, page*PAGE_SIZE + PAGE_SIZE);
+    const ultimaPagina = page === totalPaginas - 1;
 
     const fields = perguntasPagina.map(nq => `
       <div style="margin-bottom:18px;">
-        <label style="display:block; font-size:13px; font-weight:bold; margin-bottom:6px;">${escapeHtml(nq.label)}</label>
-        <textarea id="ng_${nq.key}" rows="3" style="width:100%; padding:12px 14px; border-radius:10px; border:1.5px solid #E2D5C2; font-size:15px; font-family:Arial, sans-serif;" placeholder="Escreva aqui...">${escapeHtml(n[nq.key]||"")}</textarea>
+        <label style="display:block; font-family:'Montserrat', Arial, sans-serif; font-size:16px; font-weight:600; margin-bottom:6px;">${escapeHtml(nq.label)}</label>
+        <textarea id="ng_${nq.key}" rows="3" style="width:100%; padding:12px 14px; border-radius:10px; border:1.5px solid #E2D5C2; font-size:15px; font-family:'Montserrat', Arial, sans-serif;" placeholder="Escreva aqui...">${escapeHtml(n[nq.key]||"")}</textarea>
       </div>
     `).join("");
     return `
     <div class="card">
       <div class="brand">
-        <div class="kicker">Antes do quiz · Parte ${page+1} de 2</div>
+        <div class="kicker">Antes do quiz · Parte ${page+1} de ${totalPaginas}</div>
         <h1 class="serif" style="font-size:22px;">Agora fala um pouco do seu negócio</h1>
       </div>
       ${fields}
       <div id="negocio-error" class="error-msg"></div>
       <div class="btn-row">
-        ${page === 1 ? '<button class="btn btn-secondary" onclick="App.negocioVoltar()">Voltar</button>' : ''}
-        <button class="btn" onclick="App.submitNegocioPagina()">${page === 0 ? "Continuar" : "Ir para o quiz"}</button>
+        <button class="btn btn-secondary" onclick="App.negocioVoltar()">Voltar</button>
+        <button class="btn" onclick="App.submitNegocioPagina()">${ultimaPagina ? "Ir para o quiz" : "Continuar"}</button>
       </div>
     </div>`;
   },
 
   negocioVoltar(){
-    this.state.negocioPage = 0;
+    const page = this.state.negocioPage || 0;
+    if(page === 0){ this.state.step = "intro"; this.render(); return; }
+    this.state.negocioPage = page - 1;
     this.render();
   },
 
   submitNegocioPagina(){
     const page = this.state.negocioPage || 0;
-    const metade = Math.ceil(NEGOCIO_QUESTIONS.length / 2);
-    const perguntasPagina = page === 0 ? NEGOCIO_QUESTIONS.slice(0, metade) : NEGOCIO_QUESTIONS.slice(metade);
+    const PAGE_SIZE = 2;
+    const totalPaginas = Math.ceil(NEGOCIO_QUESTIONS.length / PAGE_SIZE);
+    const perguntasPagina = NEGOCIO_QUESTIONS.slice(page*PAGE_SIZE, page*PAGE_SIZE + PAGE_SIZE);
+    const ultimaPagina = page === totalPaginas - 1;
 
     let missing = false;
     perguntasPagina.forEach(nq => {
@@ -440,12 +449,12 @@ const App = {
       return;
     }
 
-    if(page === 0){
-      this.state.negocioPage = 1;
+    if(ultimaPagina){
+      this.state.step = "soul";
       this.render();
       return;
     }
-    this.state.step = "soul";
+    this.state.negocioPage = page + 1;
     this.render();
   },
 

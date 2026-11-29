@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mapa de Posicionamento Magnético: vamos descobrir sua essência? · Lamirrer Brand Boutique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Oswald:wght@600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -134,8 +134,9 @@
   .field{margin-bottom:18px;}
   .field label{
     display:block;
-    font-size:13px;
-    font-weight:bold;
+    font-family:'Montserrat', Arial, sans-serif;
+    font-size:16px;
+    font-weight:600;
     color:var(--marrom);
     margin-bottom:6px;
   }
@@ -150,7 +151,7 @@
     border-radius:10px;
     border:1.5px solid #E2D5C2;
     font-size:15px;
-    font-family:Arial, sans-serif;
+    font-family:'Montserrat', Arial, sans-serif;
     background:#FFFDF9;
     resize:vertical;
   }
@@ -185,7 +186,9 @@
     transition:width .3s ease;
   }
   .question-text{
-    font-size:19px;
+    font-family:'Montserrat', Arial, sans-serif;
+    font-size:21px;
+    font-weight:600;
     line-height:1.4;
     margin:4px 0 22px;
     color:var(--marrom);
@@ -200,7 +203,8 @@
     border-radius:12px;
     padding:14px 16px;
     cursor:pointer;
-    font-size:15px;
+    font-family:'Montserrat', Arial, sans-serif;
+    font-size:16px;
     line-height:1.45;
     background:#FFFDF9;
     transition:border-color .12s ease, background .12s ease;
@@ -510,8 +514,10 @@ const App = {
   renderNegocio(){
     const n = state.negocio;
     const page = state.negocioPage || 0;
-    const metade = Math.ceil(NEGOCIO_QUESTIONS.length / 2);
-    const perguntasPagina = page === 0 ? NEGOCIO_QUESTIONS.slice(0, metade) : NEGOCIO_QUESTIONS.slice(metade);
+    const PAGE_SIZE = 2;
+    const totalPaginas = Math.ceil(NEGOCIO_QUESTIONS.length / PAGE_SIZE);
+    const perguntasPagina = NEGOCIO_QUESTIONS.slice(page*PAGE_SIZE, page*PAGE_SIZE + PAGE_SIZE);
+    const ultimaPagina = page === totalPaginas - 1;
 
     const fields = perguntasPagina.map(nq => `
       <div class="field">
@@ -523,28 +529,31 @@ const App = {
     return `
     <div class="card">
       <div class="brand">
-        <div class="kicker">Antes do quiz · Parte ${page+1} de 2</div>
+        <div class="kicker">Antes do quiz · Parte ${page+1} de ${totalPaginas}</div>
         <h1 style="font-size:22px;">Agora fala um pouco do seu negócio</h1>
       </div>
       ${fields}
       <div id="negocio-error" class="error-msg"></div>
       <div class="btn-row">
         <button class="btn btn-secondary" onclick="App.negocioVoltar()">Voltar</button>
-        <button class="btn" onclick="App.submitNegocioPagina()">${page === 0 ? "Continuar" : "Ir para o quiz"}</button>
+        <button class="btn" onclick="App.submitNegocioPagina()">${ultimaPagina ? "Ir para o quiz" : "Continuar"}</button>
       </div>
     </div>`;
   },
 
   negocioVoltar(){
-    if((state.negocioPage || 0) === 0){ this.goTo("lead"); return; }
-    state.negocioPage = 0;
+    const page = state.negocioPage || 0;
+    if(page === 0){ this.goTo("lead"); return; }
+    state.negocioPage = page - 1;
     this.render();
   },
 
   submitNegocioPagina(){
     const page = state.negocioPage || 0;
-    const metade = Math.ceil(NEGOCIO_QUESTIONS.length / 2);
-    const perguntasPagina = page === 0 ? NEGOCIO_QUESTIONS.slice(0, metade) : NEGOCIO_QUESTIONS.slice(metade);
+    const PAGE_SIZE = 2;
+    const totalPaginas = Math.ceil(NEGOCIO_QUESTIONS.length / PAGE_SIZE);
+    const perguntasPagina = NEGOCIO_QUESTIONS.slice(page*PAGE_SIZE, page*PAGE_SIZE + PAGE_SIZE);
+    const ultimaPagina = page === totalPaginas - 1;
 
     let missing = false;
     perguntasPagina.forEach(nq => {
@@ -557,11 +566,11 @@ const App = {
       return;
     }
 
-    if(page === 0){
-      state.negocioPage = 1;
-      this.render();
-    } else {
+    if(ultimaPagina){
       this.goTo("soulIntro");
+    } else {
+      state.negocioPage = page + 1;
+      this.render();
     }
   },
 
