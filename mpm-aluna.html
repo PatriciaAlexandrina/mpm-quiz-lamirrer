@@ -369,8 +369,25 @@ const App = {
     const s = this.state.step;
     if(s === "intro") el.innerHTML = this.renderIntro();
     else if(s === "negocio") el.innerHTML = this.renderNegocio();
-    else if(s === "soul" || s === "external") el.innerHTML = this.renderQuestion(s);
+    else if(s === "soulIntro") el.innerHTML = this.renderTransition(TEXT_SOUL_INTRO, "soul");
+    else if(s === "soul") el.innerHTML = this.renderQuestion("soul");
+    else if(s === "externalIntro") el.innerHTML = this.renderTransition(TEXT_EXTERNAL_INTRO, "external");
+    else if(s === "external") el.innerHTML = this.renderQuestion("external");
     else if(s === "processing") { el.innerHTML = `<div class="card processing"><h2 class="serif">Lendo sua essência…</h2></div>`; this.finish(); }
+  },
+
+  renderTransition(text, nextPart){
+    return `
+    <div class="card">
+      <div class="brand">
+        <div class="kicker">${text.kicker}</div>
+        <h1 class="serif" style="font-size:24px;">${text.title}</h1>
+      </div>
+      <div class="intro-text">${text.body}</div>
+      <div class="btn-row" style="justify-content:center;">
+        <button class="btn" onclick="App.goTo('${nextPart}')">Continuar</button>
+      </div>
+    </div>`;
   },
 
   renderIntro(){
@@ -450,7 +467,7 @@ const App = {
     }
 
     if(ultimaPagina){
-      this.state.step = "soul";
+      this.state.step = "soulIntro";
       this.render();
       return;
     }
@@ -496,7 +513,7 @@ const App = {
     setTimeout(() => {
       if(part === "soul"){
         if(idx < questions.length-1){ this.state.soulIdx++; }
-        else { this.state.step = "external"; }
+        else { this.state.step = "externalIntro"; }
       } else {
         if(idx < questions.length-1){ this.state.externalIdx++; }
         else { this.state.step = "processing"; }

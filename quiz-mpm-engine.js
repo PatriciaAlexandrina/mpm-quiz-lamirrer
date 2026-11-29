@@ -5,6 +5,51 @@
    ========================================================================= */
 
 /* =========================================================================
+   TEXTOS DE TRANSIÇÃO ENTRE ETAPAS
+   ========================================================================= */
+const TEXT_INTRO = {
+  kicker: "Patrícia Lamirrer · Lamirrer Brand Boutique",
+  title: "Mapa de Posicionamento Magnético",
+  subtitle: "vamos descobrir sua essência?",
+  body: `
+    <blockquote>Esse teste foi criado para te ajudar a reconhecer quais energias e características vibram mais forte em você — como mulher, empreendedora e marca.</blockquote>
+    <p>Você vai passar por duas etapas:<br>
+    → Uma relacionada à sua essência interior, o que te move<br>
+    → Outra sobre a sua imagem estratégica, como o mundo percebe você</p>
+    <p>Ao final, você terá uma leitura clara de onde está sua potência. E esse será o primeiro passo pra comunicar com mais verdade, vender com mais magnetismo e construir uma marca com identidade.</p>
+    <p><em>Respira fundo. Responde com intuição. Vamos juntas.</em></p>
+  `
+};
+
+const TEXT_SOUL_INTRO = {
+  kicker: "Etapa 1 de 2",
+  title: "Arquétipos de Alma",
+  body: `
+    <p><strong>O que move a sua alma empreendedora?</strong></p>
+    <p>Essa parte do teste revela sua essência interna, a raiz energética da sua marca. Aqui, usamos os arquétipos do Sagrado Feminino, que representam ciclos, energias e formas de estar no mundo — muito além da lógica de produtividade.</p>
+    <p>Cada arquétipo é um tipo de força vital que você carrega:<br>
+    → Algumas de nós acolhem, outras guerreiam<br>
+    → Algumas encantam, outras transmutam</p>
+    <p>Saber qual dessas energias é predominante em você te ajuda a fazer escolhas mais alinhadas, comunicar com autenticidade e parar de se comparar com modelos que não têm nada a ver com a sua natureza.</p>
+    <p><em>Você não vai descobrir quem "deveria ser". Vai descobrir quem você já é.</em></p>
+  `
+};
+
+const TEXT_EXTERNAL_INTRO = {
+  kicker: "Etapa 2 de 2",
+  title: "Arquétipos de Essência Externa",
+  body: `
+    <p><strong>Como sua marca é percebida?</strong></p>
+    <p>Essa etapa revela o seu arquétipo de imagem estratégica: a forma como você se posiciona no mundo, como se expressa e como sua marca é lida pelas pessoas.</p>
+    <p>Usamos aqui os arquétipos de Jung, base do branding emocional moderno. Eles ajudam a entender:<br>
+    → Qual é o seu estilo de comunicação mais natural<br>
+    → O que seu público sente quando entra em contato com você<br>
+    → Como construir uma presença coerente com quem você é por dentro</p>
+    <p>Essa é a sua presença estratégica — e não tem a ver com fingir, mas com escolher com consciência o que você quer representar. Quando sua essência e sua imagem estão alinhadas, o mercado para de te confundir. E você para de se questionar.</p>
+  `
+};
+
+/* =========================================================================
    PERGUNTAS ABERTAS SOBRE O NEGÓCIO — respondidas por escrito antes do quiz
    ========================================================================= */
 const NEGOCIO_QUESTIONS = [
