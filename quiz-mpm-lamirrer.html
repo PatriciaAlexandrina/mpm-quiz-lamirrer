@@ -739,7 +739,30 @@ const App = {
     }
     this._adminRows = data || [];
 
-    const rows = this._adminRows.map((s,i) => `
+    const { data: docs } = await supabaseClient
+      .from("mpm_documentos")
+      .select("resposta_id, status, texto_completo, erro_mensagem, google_doc_url, drive_erro");
+    this._adminDocs = {};
+    (docs || []).forEach(d => { this._adminDocs[d.resposta_id] = d; });
+
+    const rows = this._adminRows.map((s,i) => {
+      const doc = this._adminDocs[s.id];
+      let docCell = `<span style="color:#B9A88F;">—</span>`;
+      if(doc){
+        if(doc.status === "gerado"){
+          docCell = `<button class="pill-btn" onclick="App.verDocumento('${s.id}')">Ver documento</button>`;
+          if(doc.google_doc_url){
+            docCell += ` <a href="${escapeHtml(doc.google_doc_url)}" target="_blank" rel="noopener">Abrir no Google Docs</a>`;
+          } else if(doc.drive_erro){
+            docCell += ` <span title="${escapeHtml(doc.drive_erro)}" style="color:#c0392b;">(sem Google Doc)</span>`;
+          }
+        } else if(doc.status === "erro"){
+          docCell = `<span title="${escapeHtml(doc.erro_mensagem||"")}" style="color:#c0392b;">erro</span>`;
+        } else {
+          docCell = `<span style="color:#B9A88F;">gerando…</span>`;
+        }
+      }
+      return `
       <tr>
         <td>${i+1}</td>
         <td>${escapeHtml(s.nome)}</td>
@@ -750,7 +773,9 @@ const App = {
         <td>${escapeHtml(s.alma_dominante)}</td>
         <td>${escapeHtml(s.externa_dominante)}</td>
         <td>${new Date(s.created_at).toLocaleString('pt-BR')}</td>
-      </tr>`).join("");
+        <td>${docCell}</td>
+      </tr>`;
+    }).join("");
 
     const overlay = document.getElementById("admin-overlay");
     overlay.innerHTML = `
@@ -764,11 +789,30 @@ const App = {
         <table class="admin-table">
           <thead><tr>
             <th>#</th><th>Nome</th><th>Email</th><th>WhatsApp</th><th>Redes</th><th>Área</th>
-            <th>Alma</th><th>Externa</th><th>Data</th>
+            <th>Alma</th><th>Externa</th><th>Data</th><th>MPM completo</th>
           </tr></thead>
-          <tbody>${rows || `<tr><td colspan="9" style="text-align:center; color:#B9A88F;">Nenhuma resposta ainda.</td></tr>`}</tbody>
+          <tbody>${rows || `<tr><td colspan="10" style="text-align:center; color:#B9A88F;">Nenhuma resposta ainda.</td></tr>`}</tbody>
         </table>
       </div>`;
+  },
+
+  verDocumento(respostaId){
+    const doc = (this._adminDocs || {})[respostaId];
+    if(!doc) return;
+    const overlay = document.createElement("div");
+    overlay.className = "overlay";
+    overlay.id = "doc-overlay";
+    overlay.innerHTML = `
+      <div class="admin-panel" style="max-width:800px;">
+        <h2 class="serif" style="margin-top:0;">MPM completo (gerado automaticamente)</h2>
+        <p style="color:var(--marrom-suave); font-size:13px;">Copie e cole na sua diagramação. Confira sempre antes de usar — a IA gera a primeira versão, não a final.</p>
+        <textarea id="doc-texto" style="width:100%; height:50vh; font-family:monospace; font-size:13px;" readonly>${escapeHtml(doc.texto_completo||"")}</textarea>
+        <div class="btn-row">
+          <button class="pill-btn" onclick="document.getElementById('doc-overlay').remove()">Fechar</button>
+          <button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('doc-texto').value)">Copiar texto</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
   },
 
   exportCsv(){
