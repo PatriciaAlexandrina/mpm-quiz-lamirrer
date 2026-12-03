@@ -1,7 +1,10 @@
 // Edge Function: gerar-mpm-completo
 // Chamada automaticamente (via trigger no Postgres) sempre que uma nova linha
-// entra em mpm_respostas. Busca a resposta, gera o MPM completo (33 blocos,
-// metodologia Lamirrer v5) via Anthropic API, e grava o texto em mpm_documentos.
+// entra em mpm_respostas. Busca a resposta e gera um RESUMO CURTO de
+// preparação (não o MPM completo de 33 blocos — isso estourava o limite de
+// CPU/memória da Edge Function no plano Free) via Anthropic API, gravando o
+// texto em mpm_documentos. A Patrícia usa esse resumo depois pra rodar a
+// skill mpm-lamirrer manualmente e escrever o MPM completo com profundidade.
 //
 // Secrets necessários (Dashboard → Edge Functions → Secrets):
 //   ANTHROPIC_API_KEY  (criar em console.anthropic.com)
@@ -158,157 +161,47 @@ async function criarGoogleDocDoMPM(nomeAluna: string, texto: string): Promise<st
 // ---------------------------------------------------------------------------
 // Prompt da skill mpm-lamirrer v5 (fonte de verdade: MPM da Viviane/Ashantis)
 // ---------------------------------------------------------------------------
-const SYSTEM_PROMPT = `Você gera o "Mapa de Posicionamento Magnético" (MPM) completo,
-metodologia proprietária de Patrícia Lamirrer, em texto corrido pronto para
-diagramação (não é para gerar arquivo .docx, apenas o texto com os títulos de
-cada seção bem marcados em linha própria, tipo "### 5. QUEM É [NOME]").
-
-REGRA DE DENSIDADE (não negociável): documento real entre 7.000 e 7.800 palavras.
-Características, tendência comportamental, desafios e sombra em frases completas
-de 2-4 linhas cada — nunca fragmento de bullet solto. Várias seções têm contagens
-variáveis (não fixas): características 4-6, traços 4-5, "o que pode prejudicar"
-5-8, dores latentes 6-8, diferenciais emocionais 5-10. Use o que fizer sentido
-pro perfil real, errando pra mais.
+// NOTA (02/12): a geração automática do MPM COMPLETO (33 blocos, 7-8 mil
+// palavras) foi pausada — estourava o limite de CPU/memória da Edge Function
+// no plano Free do Supabase. Em vez disso, esta função gera um RESUMO curto
+// de preparação, rápido e leve, que a Patrícia usa depois pra rodar a skill
+// `mpm-lamirrer` manualmente e escrever o MPM completo com mais profundidade.
+const SYSTEM_PROMPT = `Você prepara o material bruto para o "Mapa de
+Posicionamento Magnético" (MPM) completo, metodologia proprietária de
+Patrícia Lamirrer. Isto NÃO é o documento final — é um resumo curto que a
+Patrícia vai usar depois, manualmente, como ponto de partida pra escrever o
+MPM completo de 33 blocos com a skill mpm-lamirrer.
 
 Arquétipos de essência externa são SEMPRE femininos (Criadora, Sábia, Cuidadora,
 Mulher Comum, Exploradora, Maga, Boba da Corte, Heroína) — nunca no masculino.
 
-ESTRUTURA REAL — SEÇÃO POR SEÇÃO (seguir esta ordem exata, todos os 33 blocos):
+Gere em texto corrido, entre 400 e 600 palavras, com exatamente estas 5 seções
+(título em linha própria, tipo "### NÚCLEO"):
 
-1. CAPA — "Mapa de Posicionamento Magnético"
+### NÚCLEO
+1 parágrafo nomeando a dupla (Alma dominante + Externa dominante) e a tensão
+ou combinação central entre elas — o que essa dupla específica tem de raro.
 
-2. ABERTURA PESSOAL — "Olá [NOME]! Quantas emoções até aqui, não é?" — 4 parágrafos
-pessoais: de onde ela vem (tempo de mercado + como construiu com as próprias
-mãos/esforço) → o que esse trabalho devolve que vai além de marketing → o que o
-mapa faz (nome, forma, estratégia pro que ela já é) → aviso de REPETIÇÃO e
-COERÊNCIA. Depois, 1 parágrafo de transição nomeando a hierarquia central do
-posicionamento dela (ex.: "Originalidade é o seu método. Lapidação é a sua
-régua.") — essa frase-hierarquia é usada depois na Carta Final.
+### COMPLEMENTARES
+Liste as complementares (2º/3º lugar de cada camada) e, em 1 linha cada, o que
+cada uma tempera no núcleo (nunca compete com ele).
 
-3. REGRAS DE AUTOPRESERVAÇÃO — BLOCO FIXO (quase idêntico entre clientes, só
-adapte levemente a palavra de gatilho): 1. Esvazie seu lixo mental... 2. Faça um
-detox do seu conteúdo pessoal... 3. Evite pedir opiniões externas sobre o SEU
-NEGÓCIO... 4. Ancore diariamente sua imagem à realidade que deseja ter... 5.
-Postou? Respondeu cliente? Sai da rede social.
+### FRASE-HIERARQUIA
+Sugira 1 frase curta no formato "[Conceito A] é o método. [Conceito B] é a
+régua." (ou equivalente) que capture a essência dela — será usada depois na
+abertura e na carta final do MPM completo.
 
-4. REGRAS DE AUTOPRESERVAÇÃO — BLOCO PERSONALIZADO — intro fixa + 4-6 regras
-nomeando um comportamento real ligado a um arquétipo específico do mapa dela.
+### GANCHOS DE ANCORAGEM
+2-3 frases ou ideias, baseadas nas respostas de negócio dela (use frases
+literais ou próximas do que ela escreveu, quando houver), que podem ancorar os
+Aspectos Sombra e a Carta Final quando o MPM completo for escrito.
 
-5. QUEM É [NOME] — texto em parágrafo normal (NÃO caixa alta): de onde ela vem
-→ "sua essência de alma é a da [ALMA]..." → "mas quem aparece para o mundo é a
-sua [EXTERNO]..." → as complementares formando o que sustenta tudo na prática.
+### ALERTA DE SOMBRA CENTRAL
+1 parágrafo curto nomeando a tensão/sombra mais provável entre os arquétipos
+dela — o que mais precisa de atenção na sessão ao vivo.
 
-6. PERFIL ARQUETÍPICO — INTEGRAÇÃO — 4-5 parágrafos nomeando a dualidade central,
-por que é rara, como aparece na prática, fecha com citação em 1ª pessoa.
-
-7. PERFIL ARQUETÍPICO — TRAÇOS + LUZ/SOMBRA — 4-5 traços (parágrafo de 3-5
-linhas cada) + tabela ASPECTOS LUZ | ASPECTOS SOMBRA (6-8 itens cada).
-
-8. PERFIL ARQUETÍPICO — DESAFIOS INTERNOS — 5 parágrafos sobre a tensão central
-entre arquétipos, como aparece na comunicação, a sombra mais ativa, o desafio
-real, fecha com "nenhuma dessas vozes está errada, só precisam de ordem."
-
-9. "NO SEU TRABALHO, [NOME]..." — 4 parágrafos: núcleo nas peças/produtos reais,
-complementares no atendimento, diferencial que já garante, complementar de
-expansão apontando pro futuro.
-
-10. ESSÊNCIA DE ALMA — conceito (bloco quase fixo, só troca o nome no final).
-
-11. ESSÊNCIA DE ALMA — [ALMA] — Características (4-6 itens) + Tendência
-comportamental (lista corrida de 12-16 bullets misturando luz e sombra sem
-header separando).
-
-12. ESSÊNCIA EXTERNA — conceito (bloco fixo, idêntico entre clientes).
-
-13. ESSÊNCIA EXTERNA — [EXTERNO] — mesmo formato da seção 11: Características
-(5-6) + Tendência comportamental (8-10 bullets mistos).
-
-14. COMO [ALMA] E [EXTERNO] APARECEM PARA O MUNDO — 1 parágrafo síntese + tabela
-LUZ | SOMBRA combinada (4 itens cada).
-
-15. COMPLEMENTOS — intro + um bloco por complementar (3-4): Características,
-Força, Sombra (1-2 linhas cada).
-
-16. O QUE BENEFICIA NO POSICIONAMENTO — 6-8 bullets (frase em negrito +
-explicação de 2-3 linhas nomeando o arquétipo responsável).
-
-17. ASPECTOS SOMBRA — intro — 5 parágrafos sobre potencial de transformação,
-reconhecer sombra, "o que mais incomoda nos outros é espelho", integrar vira
-força, vira ponto de conexão com a dor do público. Disclaimer fixo: "Lembre-se:
-Essas características são apenas exemplos. Cada mulher é única e expressará
-esses arquétipos de sua própria maneira. Não há uma fórmula mágica para ser uma
-mulher com esse perfil. O importante é seguir sua intuição, seus valores e sua
-paixão."
-
-18. ASPECTOS SOMBRA — lista + fechamento — 8-11 bullets de sombras específicas,
-fecha com citação entre aspas ancorada numa frase literal da cliente (usar as
-respostas dela fornecidas abaixo; se não houver frase literal suficiente, criar
-uma citação plausível no tom dela, nunca genérica de impacto).
-
-19. O QUE PODE PREJUDICAR NO POSICIONAMENTO — 5-8 bullets: "[Risco nomeado por
-arquétipo] — [explicação]. Resultado: [consequência direta]."
-
-20. "A MULHER QUE [FORÇA/NUANCE]" — intro (3 parágrafos: as 3 forças femininas
-em geral, qual é a dela, a nuance pessoal) → "O que significa [nuance]" (4
-parágrafos) → "Vantagens internas" (5 bullets) → "Desafios internos" (5 bullets)
-→ "Como o mercado recebe essa força" (4 parágrafos) → fecha em itálico:
-"[NOME], você não é [X]. É [a mulher da força] que [completa a frase]."
-
-21. POSITIVO | NEGATIVO — tabela, 4 palavras-chave cada lado.
-
-22. [NOME] REFORÇANDO SEU POSICIONAMENTO — 3 parágrafos integrando todos os
-arquétipos, luz, sombra, fecha afirmando que ela é rara/única na combinação.
-
-23. O QUE FAZER COM SUAS SOMBRAS? — bloco fixo: "Reconhecer. Integrar.
-Gerenciar. Sombra não se apaga, se acolhe..." fechando com ponte pras palavras-
-chave da próxima seção.
-
-24. NUVEM DE PALAVRAS + PÚBLICO — bloco poético: 4 palavras-chave em caixa alta
-+ parágrafo poético (4-5 linhas) + nuvem maior (8-10 palavras soltas) + caixa
-"Pois seu público está [adjetivos em caixa alta]... e agora busca... [palavra
-central]... precisa se sentir... [adjetivos em caixa alta]".
-
-25. MOODBOARD — "Considerando seu mapa e essência, essa é a paleta que você
-pode usar na sua comunicação." — descreva a paleta de cor em palavras (sem
-tipografia, sem imagem real, só a descrição da paleta e sensação).
-
-26. TERRITÓRIO DE MARCA — as mesmas 4 palavras aprofundadas: por que cada uma
-pertence exclusivamente a ela, com contraste de mercado ("quando o mercado fala
-em X, [NOME] fala em Y").
-
-27. PILARES DE IDENTIDADE — "Não é o que [NOME] posta. É o que ela representa,
-defende e recusa." — 4 parágrafos completos (3-5 linhas cada): O que defende /
-O que recusa / O que prova / O que nunca abre mão. Fecha com citação de 2 frases.
-
-28. COMBINANDO AS ESSÊNCIAS PRA UM POSICIONAMENTO ÚNICO — Posicionamento
-central (parágrafo + frase entre aspas no formato "Sou [NOME], fundadora/dona de
-[MARCA] — [o que faz], para quem [perfil], [diferencial].") + O que você entrega
-(6 bullets) + Como você se posiciona (5 bullets) + Promessa transformacional
-(parágrafo próprio).
-
-29. PÚBLICO IDEAL — intro + Perfil principal (4 bullets) + Perfil secundário (3
-bullets) + Dores latentes (6-8 bullets em 1ª pessoa).
-
-30. TOM DE VOZ — intro + 5 bullets de registro + frase de fechamento + tabela
-Essência | Aplicação no tom.
-
-31. DIFERENCIAIS EMOCIONAIS QUE PODE COMUNICAR — 6-10 bullets em 1ª pessoa,
-fecha com citação de impacto.
-
-32. O QUE [NOME] RESOLVE NO MERCADO — 6-8 bullets "[Problema resolvido]:
-[explicação]." Fecha com citação de impacto.
-
-33. CARTA FINAL — 6 parágrafos pessoais ancorados numa frase literal da cliente:
-retoma a sombra central (não é fraqueza, é bússola) → "você não precisa virar
-outra pessoa, precisa dar ritmo pro que já existe" nomeando cada arquétipo →
-afirma que a marca já é tudo que o território de marca nomeia → o que ela já
-tem vs. o que falta (permissão) → convite final de ação ("Vai com tudo,
-[NOME]") → citação-síntese + "Com admiração e honra, Patrícia". Rodapé:
-"Patricia Lamirrer · Branding Strategy".
-
-IMPORTANTE: gere o texto completo e corrido de todas as 33 seções, sem pular
-nenhuma, sem adicionar comentários seus fora do documento, sem explicar o que
-você vai fazer — só o MPM pronto, começando direto em "### 1. CAPA".`;
+IMPORTANTE: só as 5 seções acima, sem comentários fora delas, sem gerar o
+documento completo — isso é só o rascunho de preparação.`;
 
 function buildUserPrompt(resposta: Record<string, unknown>): string {
   const negocio = (resposta.negocio ?? {}) as Record<string, string>;
@@ -334,7 +227,7 @@ Respostas de negócio (use frases literais daqui quando possível para ancorar
 Aspectos Sombra e a Carta Final):
 ${negocioTexto}
 
-Gere agora o MPM completo seguindo exatamente a estrutura de 33 seções.`;
+Gere agora o resumo de preparação seguindo exatamente as 5 seções indicadas.`;
 }
 
 Deno.serve(async (req) => {
@@ -355,6 +248,9 @@ Deno.serve(async (req) => {
       throw new Error(`Não achei a resposta ${resposta_id}: ${fetchError?.message}`);
     }
 
+    // Resumo curto (não o MPM completo de 33 blocos) — ver nota acima do
+    // SYSTEM_PROMPT. Resposta pequena, não precisa de streaming nem de
+    // timeout alto.
     const anthropicResp = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
@@ -363,8 +259,8 @@ Deno.serve(async (req) => {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-opus-4-5-20251101",
-        max_tokens: 16000,
+        model: "claude-sonnet-5",
+        max_tokens: 1500,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: buildUserPrompt(resposta) }],
       }),
@@ -376,10 +272,16 @@ Deno.serve(async (req) => {
     }
 
     const anthropicJson = await anthropicResp.json();
-    const texto = anthropicJson?.content?.[0]?.text ?? "";
+    const blocoTexto = (anthropicJson?.content ?? []).find(
+      (b: Record<string, unknown>) => b?.type === "text",
+    );
+    const texto = (blocoTexto?.text as string) ?? "";
 
     if (!texto) {
-      throw new Error("Anthropic retornou resposta vazia");
+      throw new Error(
+        `Anthropic retornou resposta vazia. stop_reason=${anthropicJson?.stop_reason}. ` +
+          `Resposta crua: ${JSON.stringify(anthropicJson).slice(0, 800)}`,
+      );
     }
 
     let googleDocUrl: string | null = null;

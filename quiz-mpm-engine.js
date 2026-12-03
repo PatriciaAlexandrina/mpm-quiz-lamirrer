@@ -388,7 +388,9 @@ function dominant(scores){
 // Complementares: 2º e 3º lugar da camada (nunca preenche com pontuação zero).
 // Entre as duas camadas (alma + externa), o total esperado fica entre 3 e 4 (26/11, confirmado com a Patrícia).
 function getComplementares(scores, dom){
-  const rank = ranked(scores).filter(([a, c]) => a !== dom && c > 0);
+  // sempre retorna 2º/3º lugar, mesmo com pontuação 0 — a leitura nunca
+  // pode ficar só com o núcleo, sempre precisa de complementares (regra do método)
+  const rank = ranked(scores).filter(([a]) => a !== dom);
   return rank.slice(0, 2);
 }
 function escapeHtml(s){

@@ -44,6 +44,110 @@
     min-height:560px;
     background: var(--creme);
   }
+  /* capa/home — landing page comercial, quebra o limite de 720px do #app */
+  .home-breakout{
+    width:100vw;
+    position:relative;
+    left:50%;
+    right:50%;
+    margin-left:-50vw;
+    margin-right:-50vw;
+  }
+  .home-hero{
+    max-width:1140px;
+    margin:0 auto;
+    display:flex;
+    align-items:center;
+    gap:48px;
+    padding:20px 24px 60px;
+  }
+  .home-hero-text{
+    flex:1 1 420px;
+    min-width:300px;
+  }
+  .home-hero-text .kicker{
+    text-align:left;
+    font-size:13px;
+  }
+  .home-headline{
+    font-family:'Oswald', Arial, sans-serif;
+    font-style:normal;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    font-size:44px;
+    line-height:1.12;
+    color:var(--marrom);
+    margin:10px 0 18px;
+  }
+  .home-subtext{
+    font-family:'Playfair Display', Georgia, serif;
+    font-style:italic;
+    font-weight:500;
+    font-size:20px;
+    color:var(--terracota-escuro);
+    margin:0 0 18px;
+    line-height:1.4;
+  }
+  .home-body{
+    font-size:15.5px;
+    line-height:1.75;
+    color:var(--marrom-suave);
+    margin-bottom:28px;
+  }
+  .home-hero-photo{
+    flex:1 1 380px;
+    min-width:280px;
+    max-width:460px;
+  }
+  .home-hero-photo img{
+    width:100%;
+    height:560px;
+    object-fit:cover;
+    object-position:top center;
+    border-radius:18px;
+    box-shadow:var(--sombra);
+    display:block;
+  }
+  .btn-grande{
+    padding:17px 34px;
+    font-size:16px;
+  }
+  .home-arquetipos{
+    background:var(--creme2);
+    padding:50px 24px 60px;
+    text-align:center;
+  }
+  .home-arquetipos-kicker{
+    font-family:'Montserrat', Arial, sans-serif;
+    font-size:13px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:var(--terracota-escuro);
+    font-weight:700;
+    margin:0 0 24px;
+  }
+  .home-icons-grid{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:14px;
+    max-width:900px;
+    margin:0 auto 34px;
+  }
+  .home-icon{
+    width:58px;
+    height:58px;
+    object-fit:contain;
+    opacity:0.9;
+    transition:transform .15s ease;
+  }
+  .home-icon:hover{ transform:scale(1.12); }
+  @media (max-width:760px){
+    .home-hero{ flex-direction:column-reverse; padding-top:0; }
+    .home-headline{ font-size:32px; }
+    .home-hero-photo img{ height:380px; }
+  }
   h1,h2,h3,.serif{
     font-family:'Playfair Display', Georgia, serif;
     font-style:italic;
@@ -254,6 +358,35 @@
     padding:3px 10px;
     margin:2px 4px 2px 0;
   }
+  .bio-card{
+    display:flex;
+    gap:24px;
+    align-items:flex-start;
+    margin-top:30px;
+    padding-top:26px;
+    border-top:1px solid #E2D5C2;
+  }
+  .bio-photo{
+    width:180px;
+    height:auto;
+    object-fit:cover;
+    border-radius:14px;
+    box-shadow:var(--sombra);
+    flex-shrink:0;
+  }
+  .bio-text{ font-size:13.5px; line-height:1.6; color:var(--marrom-suave); }
+  .bio-nome{
+    font-family:'Playfair Display', Georgia, serif;
+    font-style:italic;
+    font-weight:600;
+    font-size:17px;
+    color:var(--marrom);
+    margin:0 0 6px;
+  }
+  .bio-text p{ margin:0 0 8px; }
+  @media (max-width:520px){
+    .bio-card{ flex-direction:column; text-align:center; }
+  }
   .footer-note{
     text-align:center;
     font-size:12px;
@@ -334,10 +467,38 @@ const SUPABASE_ANON_KEY = "sb_publishable_Ka_Sb_8nsyzmlCjY5ijTDw_hk50lX0T";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 /* =========================================================================
+   ÍCONES DE ARQUÉTIPO — line art na paleta pessoal (gerados 02/12)
+   ========================================================================= */
+const ARCHETYPE_ICONS = {
+  "Donzela": "icones-arquetipos/donzela.jpg",
+  "Amante": "icones-arquetipos/amante_alma.png",
+  "Mãe": "icones-arquetipos/mae.jpg",
+  "Rainha": "icones-arquetipos/rainha.jpg",
+  "Feiticeira": "icones-arquetipos/feiticeira.jpg",
+  "Anciã": "icones-arquetipos/ancia.jpg",
+  "Sacerdotisa": "icones-arquetipos/sacerdotisa.jpg",
+  "Guerreira": "icones-arquetipos/guerreira.png",
+  "Curadora": "icones-arquetipos/curadora.png",
+  "Selvagem": "icones-arquetipos/selvagem.png",
+  "Governante": "icones-arquetipos/governante.jpg",
+  "Criadora": "icones-arquetipos/criadora.png",
+  "Cuidadora": "icones-arquetipos/cuidadora.png",
+  "Rebelde": "icones-arquetipos/rebelde.png",
+  "Boba da Corte": "icones-arquetipos/boba_da_corte.png",
+  "Maga": "icones-arquetipos/maga.png",
+  "Inocente": "icones-arquetipos/inocente.png",
+  "Heroína": "icones-arquetipos/heroina.png",
+  "Sábia": "icones-arquetipos/sabia.png",
+  "Exploradora": "icones-arquetipos/exploradora.png",
+  "Mulher Comum": "icones-arquetipos/mulher_comum.png",
+  "Amante Externa": "icones-arquetipos/amante_externa.png"
+};
+
+/* =========================================================================
    ESTADO
    ========================================================================= */
 const state = {
-  step: "intro",
+  step: "home",
   lead: { nome:"", email:"", whatsapp:"", instagram:"", area:"" },
   negocio: {},
   negocioPage: 0,
@@ -375,7 +536,8 @@ const App = {
 
   render(){
     const el = document.getElementById("app");
-    if(state.step === "intro") el.innerHTML = this.renderIntro();
+    if(state.step === "home") el.innerHTML = this.renderHome();
+    else if(state.step === "intro") el.innerHTML = this.renderIntro();
     else if(state.step === "lead") el.innerHTML = this.renderLead();
     else if(state.step === "negocio") el.innerHTML = this.renderNegocio();
     else if(state.step === "soulIntro") el.innerHTML = this.renderTransition(TEXT_SOUL_INTRO, "soul");
@@ -384,6 +546,36 @@ const App = {
     else if(state.step === "external") el.innerHTML = this.renderQuestion("external");
     else if(state.step === "processing") { el.innerHTML = this.renderProcessing(); this.finish(); }
     else if(state.step === "result") el.innerHTML = this.renderResult();
+  },
+
+  renderHome(){
+    const iconsHtml = Object.values(ARCHETYPE_ICONS)
+      .filter((src, i, arr) => arr.indexOf(src) === i)
+      .map(src => `<img src="${src}" class="home-icon" alt="">`)
+      .join("");
+
+    return `
+    <div class="home-breakout">
+
+      <section class="home-hero">
+        <div class="home-hero-text">
+          <div class="kicker">Patrícia Lamirrer · Lamirrer Brand Boutique</div>
+          <h1 class="home-headline">Mapa de<br>Posicionamento<br>Magnético</h1>
+          <p class="home-subtext">A leitura que revela quem você já é — não quem o mercado te ensinou a performar.</p>
+          <p class="home-body">O MPM cruza sua essência de alma com a imagem que você projeta pro mundo, e mostra exatamente onde elas se encontram — e onde ainda brigam entre si. Não é teste de personalidade genérico: é um mapa com 22 arquétipos possíveis, construído em 4 anos de estudo de psicologia junguiana e sagrado feminino, pensado pra mulher que está cansada de se comparar e quer se posicionar a partir de quem ela de fato é.</p>
+          <button class="btn btn-grande" onclick="App.goTo('intro')">Começar meu mapa</button>
+        </div>
+        <div class="home-hero-photo">
+          <img src="patricia-foto-web.jpg" alt="Patrícia Lamirrer">
+        </div>
+      </section>
+
+      <section class="home-arquetipos">
+        <p class="home-arquetipos-kicker">Os 22 arquétipos do mapa</p>
+        <div class="home-icons-grid">${iconsHtml}</div>
+      </section>
+
+    </div>`;
   },
 
   renderIntro(){
@@ -651,18 +843,24 @@ const App = {
           <h1 style="font-size:24px;">Sua Leitura Arquetípica</h1>
         </div>
 
-        <div class="result-block">
-          <div class="tag">Essência de Alma (Sagrado Feminino) · dominante</div>
-          <h3>${escapeHtml(soulDominant)}</h3>
-          <p>${escapeHtml(SOUL_INFO[soulDominant] || "")}</p>
-          <div class="ranking">Complementares: ${soulCompHtml}</div>
+        <div class="result-block" style="display:flex; gap:16px; align-items:flex-start;">
+          ${ARCHETYPE_ICONS[soulDominant] ? `<img src="${ARCHETYPE_ICONS[soulDominant]}" alt="${escapeHtml(soulDominant)}" style="width:120px; height:120px; object-fit:contain; flex-shrink:0;">` : ""}
+          <div>
+            <div class="tag">Essência de Alma (Sagrado Feminino) · dominante</div>
+            <h3>${escapeHtml(soulDominant)}</h3>
+            <p>${escapeHtml(SOUL_INFO[soulDominant] || "")}</p>
+            <div class="ranking">Complementares: ${soulCompHtml}</div>
+          </div>
         </div>
 
-        <div class="result-block">
-          <div class="tag">Essência Externa (imagem estratégica) · dominante</div>
-          <h3>${escapeHtml(displayName(externalDominant))}</h3>
-          <p>${escapeHtml(EXTERNAL_INFO[externalDominant] || "")}</p>
-          <div class="ranking">Complementares: ${extCompHtml}</div>
+        <div class="result-block" style="display:flex; gap:16px; align-items:flex-start;">
+          ${ARCHETYPE_ICONS[externalDominant] ? `<img src="${ARCHETYPE_ICONS[externalDominant]}" alt="${escapeHtml(displayName(externalDominant))}" style="width:120px; height:120px; object-fit:contain; flex-shrink:0;">` : ""}
+          <div>
+            <div class="tag">Essência Externa (imagem estratégica) · dominante</div>
+            <h3>${escapeHtml(displayName(externalDominant))}</h3>
+            <p>${escapeHtml(EXTERNAL_INFO[externalDominant] || "")}</p>
+            <div class="ranking">Complementares: ${extCompHtml}</div>
+          </div>
         </div>
 
         <p style="font-size:13px; color:var(--marrom-suave); font-style:italic; text-align:center;">
@@ -672,7 +870,19 @@ const App = {
 
       <div class="btn-row" style="justify-content:center; gap:14px;">
         <button class="btn" onclick="App.downloadPdf()">Baixar em PDF</button>
+        <a class="btn" style="text-decoration:none;" target="_blank" href="https://wa.me/5511983669862?text=${encodeURIComponent('Oi Patrícia! Sou ' + state.lead.nome + ', acabei de fazer o Mapa de Posicionamento Magnético e quero marcar minha sessão com você.')}">Marcar minha sessão</a>
       </div>
+
+      <div class="bio-card">
+        <img src="patricia-foto-bio.jpg" alt="Patrícia Lamirrer" class="bio-photo">
+        <div class="bio-text">
+          <p class="bio-nome">Patrícia Lamirrer</p>
+          <p>Estrategista de Branding e Posicionamento de Marca, com atuação voltada à construção de identidade, diferenciação e valor para marcas e negócios.</p>
+          <p>Meu olhar estratégico não se limita à concorrência ou ao comportamento do consumidor — também considera os códigos culturais e as estruturas de reconhecimento que atravessam o mercado: como identidade, ancestralidade, raça, gênero e relações de poder influenciam a forma como as marcas são percebidas e legitimadas.</p>
+          <p>Sou criadora do Mapa de Posicionamento Magnético e desenvolvo uma proposição autoral em estudo sobre identidade, autoridade e construção coletiva de valor no afroempreendedorismo. Toda estratégia de marca carrega, por trás, uma leitura cultural.</p>
+        </div>
+      </div>
+
       <div class="footer-note">Rainha, obrigada pelas respostas! 🤍</div>
     </div>`;
   },
@@ -762,6 +972,10 @@ const App = {
           docCell = `<span style="color:#B9A88F;">gerando…</span>`;
         }
       }
+      const almaComp = (s.alma_complementares || []).map(([a]) => a);
+      const externaComp = (s.externa_complementares || []).map(([a]) => displayName(a));
+      const compCell = [...almaComp, ...externaComp].slice(0, 4).map(escapeHtml).join(", ") || "—";
+
       return `
       <tr>
         <td>${i+1}</td>
@@ -772,6 +986,7 @@ const App = {
         <td>${escapeHtml(s.area)}</td>
         <td>${escapeHtml(s.alma_dominante)}</td>
         <td>${escapeHtml(s.externa_dominante)}</td>
+        <td>${compCell}</td>
         <td>${new Date(s.created_at).toLocaleString('pt-BR')}</td>
         <td>${docCell}</td>
       </tr>`;
@@ -789,9 +1004,9 @@ const App = {
         <table class="admin-table">
           <thead><tr>
             <th>#</th><th>Nome</th><th>Email</th><th>WhatsApp</th><th>Redes</th><th>Área</th>
-            <th>Alma</th><th>Externa</th><th>Data</th><th>MPM completo</th>
+            <th>Alma</th><th>Externa</th><th>Complementares</th><th>Data</th><th>Resumo MPM</th>
           </tr></thead>
-          <tbody>${rows || `<tr><td colspan="10" style="text-align:center; color:#B9A88F;">Nenhuma resposta ainda.</td></tr>`}</tbody>
+          <tbody>${rows || `<tr><td colspan="11" style="text-align:center; color:#B9A88F;">Nenhuma resposta ainda.</td></tr>`}</tbody>
         </table>
       </div>`;
   },
@@ -804,8 +1019,8 @@ const App = {
     overlay.id = "doc-overlay";
     overlay.innerHTML = `
       <div class="admin-panel" style="max-width:800px;">
-        <h2 class="serif" style="margin-top:0;">MPM completo (gerado automaticamente)</h2>
-        <p style="color:var(--marrom-suave); font-size:13px;">Copie e cole na sua diagramação. Confira sempre antes de usar — a IA gera a primeira versão, não a final.</p>
+        <h2 class="serif" style="margin-top:0;">Resumo MPM (gerado automaticamente)</h2>
+        <p style="color:var(--marrom-suave); font-size:13px;">Não é o MPM completo — é o material bruto pra você rodar a skill mpm-lamirrer manualmente e escrever o documento completo.</p>
         <textarea id="doc-texto" style="width:100%; height:50vh; font-family:monospace; font-size:13px;" readonly>${escapeHtml(doc.texto_completo||"")}</textarea>
         <div class="btn-row">
           <button class="pill-btn" onclick="document.getElementById('doc-overlay').remove()">Fechar</button>
