@@ -83,7 +83,7 @@ async function findOrCreateAlunaFolder(
   rootFolderId: string,
   alunaName: string,
 ): Promise<string> {
-  const safeName = alunaName.replace(/'/g, "\\'");
+  const safeName = alunaName.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   const q = encodeURIComponent(
     `'${rootFolderId}' in parents and name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
   );
@@ -230,13 +230,35 @@ ${negocioTexto}
 Gere agora o resumo de preparação seguindo exatamente as 5 seções indicadas.`;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 Deno.serve(async (req) => {
   let resposta_id: string | undefined;
+  // só marca "erro" num documento que esta chamada realmente reservou
+  let reservado = false;
   try {
     ({ resposta_id } = await req.json());
-    if (!resposta_id) {
-      return new Response(JSON.stringify({ error: "resposta_id ausente" }), { status: 400 });
+    if (!resposta_id || !UUID_RE.test(String(resposta_id))) {
+      return new Response(JSON.stringify({ error: "resposta_id ausente ou inválido" }), { status: 400 });
     }
+
+    // Proteção contra abuso (13/12): a função é chamável com a chave pública,
+    // então só trabalha se conseguir RESERVAR um documento ainda "pendente",
+    // criado nos últimos 15 min pelo gatilho do insert. Chamada repetida, ou
+    // com id inventado/antigo, não gera nada e não gasta crédito da IA.
+    const limite = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { data: reserva, error: reservaError } = await supabase
+      .from("mpm_documentos")
+      .update({ status: "gerando", atualizado_em: new Date().toISOString() })
+      .eq("resposta_id", resposta_id)
+      .eq("status", "pendente")
+      .gte("criado_em", limite)
+      .select("id");
+    if (reservaError) throw new Error(`Falha ao reservar o documento: ${reservaError.message}`);
+    if (!reserva || reserva.length === 0) {
+      return new Response(JSON.stringify({ error: "nada pendente para essa resposta" }), { status: 409 });
+    }
+    reservado = true;
 
     const { data: resposta, error: fetchError } = await supabase
       .from("mpm_respostas")
@@ -307,7 +329,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   } catch (e) {
     console.error("[gerar-mpm-completo] erro:", e);
-    if (resposta_id) {
+    if (resposta_id && reservado) {
       try {
         await supabase
           .from("mpm_documentos")
