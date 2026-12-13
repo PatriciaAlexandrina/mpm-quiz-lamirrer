@@ -401,6 +401,7 @@
     color:#C9BBA4;
     cursor:pointer;
     text-decoration:underline;
+    z-index:50;
   }
   .overlay{
     position:fixed;
@@ -509,6 +510,64 @@ const state = {
   result: null
 };
 
+/* -------------------- PROGRESSO (continuar de onde parou) -------------------- */
+const PROGRESS_KEY = "mpm_quiz_progress_v1";
+const PROGRESS_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 dias
+const PROGRESS_STEPS = ["lead","negocio","soulIntro","soul","externalIntro","external"];
+
+function saveProgress(){
+  try{
+    if(!PROGRESS_STEPS.includes(state.step)){
+      // home/intro: nada a guardar ainda; processing/result: quiz concluído, limpa
+      if(state.step === "processing" || state.step === "result") localStorage.removeItem(PROGRESS_KEY);
+      return;
+    }
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+      savedAt: Date.now(),
+      step: state.step,
+      lead: state.lead,
+      negocio: state.negocio,
+      negocioPage: state.negocioPage,
+      soulAnswers: state.soulAnswers,
+      externalAnswers: state.externalAnswers,
+      soulIdx: state.soulIdx,
+      externalIdx: state.externalIdx
+    }));
+  }catch(e){ /* sem localStorage: segue sem salvar */ }
+}
+function restoreProgress(){
+  try{
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if(!raw) return;
+    const p = JSON.parse(raw);
+    if(!p || !PROGRESS_STEPS.includes(p.step) || Date.now() - p.savedAt > PROGRESS_MAX_AGE){
+      localStorage.removeItem(PROGRESS_KEY);
+      return;
+    }
+    state.step = p.step;
+    state.lead = Object.assign(state.lead, p.lead || {});
+    state.negocio = p.negocio || {};
+    state.negocioPage = p.negocioPage || 0;
+    if(Array.isArray(p.soulAnswers) && p.soulAnswers.length === SOUL_QUESTIONS.length) state.soulAnswers = p.soulAnswers;
+    if(Array.isArray(p.externalAnswers) && p.externalAnswers.length === EXTERNAL_QUESTIONS.length) state.externalAnswers = p.externalAnswers;
+    state.soulIdx = Math.min(Math.max(p.soulIdx || 0, 0), SOUL_QUESTIONS.length - 1);
+    state.externalIdx = Math.min(Math.max(p.externalIdx || 0, 0), EXTERNAL_QUESTIONS.length - 1);
+  }catch(e){ console.warn("Não foi possível restaurar o progresso", e); }
+}
+// guarda o que ela já digitou nos campos, mesmo antes de clicar em Continuar
+document.addEventListener("input", function(ev){
+  const id = ev.target && ev.target.id;
+  if(!id) return;
+  if(state.step === "lead" && id.indexOf("f_") === 0){
+    const get = k => { const el = document.getElementById(k); return el ? el.value : ""; };
+    state.lead = { nome:get("f_nome"), email:get("f_email"), whatsapp:get("f_whatsapp"), instagram:get("f_instagram"), area:get("f_area") };
+    saveProgress();
+  } else if(state.step === "negocio" && id.indexOf("ng_") === 0){
+    state.negocio[id.slice(3)] = ev.target.value;
+    saveProgress();
+  }
+});
+
 function saveLocalSubmission(payload){
   try{
     const all = JSON.parse(localStorage.getItem("mpm_quiz_submissions")||"[]");
@@ -535,6 +594,7 @@ async function sendToSupabase(row){
 const App = {
 
   render(){
+    saveProgress();
     const el = document.getElementById("app");
     if(state.step === "home") el.innerHTML = this.renderHome();
     else if(state.step === "intro") el.innerHTML = this.renderIntro();
@@ -1054,6 +1114,7 @@ const App = {
   }
 };
 
+restoreProgress();
 App.render();
 </script>
 </body>
