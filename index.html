@@ -3,11 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
 <title>Mapa de Posicionamento Magnético: vamos descobrir sua essência? · Lamirrer Brand Boutique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Oswald:wght@600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- versões fixas + verificação de integridade: se o arquivo do CDN for alterado, o navegador não executa -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <style>
   :root{
     --terracota:#A9552F;
@@ -453,6 +455,36 @@
   #printable{
     padding:10px;
   }
+  .flash{
+    background:var(--creme2);
+    border:1px solid var(--bege);
+    color:var(--marrom);
+    border-radius:12px;
+    padding:12px 16px;
+    margin-bottom:16px;
+    font-size:14px;
+    line-height:1.5;
+  }
+  .hp{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .outro-aparelho{ text-align:center; margin-top:14px; }
+  .link-btn{
+    background:none;
+    border:none;
+    color:var(--marrom-suave);
+    text-decoration:underline;
+    font-size:13px;
+    cursor:pointer;
+    padding:6px;
+  }
+  .link-box{
+    width:100%;
+    font-size:13px;
+    padding:10px;
+    border:1px solid #D8C9B8;
+    border-radius:10px;
+    background:#FBF8F3;
+    margin:8px 0 4px;
+  }
 </style>
 </head>
 <body>
@@ -512,58 +544,142 @@ const state = {
   externalAnswers: new Array(EXTERNAL_QUESTIONS.length).fill(null),
   soulIdx: 0,
   externalIdx: 0,
-  result: null
+  result: null,
+  token: null,        // código secreto do progresso (link de retomada)
+  submissionId: null, // id fixo do envio: tentar de novo nunca duplica a resposta
+  sendError: null,
+  fixingLead: false,
+  hp: false,
+  flash: null
 };
 
-/* -------------------- PROGRESSO (continuar de onde parou) -------------------- */
-const PROGRESS_KEY = "mpm_quiz_progress_v1";
+/* -------------------- PROGRESSO (continuar de onde parou) --------------------
+   Fica salvo em dois lugares: no navegador (instantâneo, mesmo aparelho) e no
+   Supabase pelo token (outro aparelho, pelo link ?retomar=). O token é um
+   código aleatório; só as funções mpm_progresso_* leem/gravam com ele. */
+const PROGRESS_KEY = "mpm_quiz_progress_v2";
 const PROGRESS_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 dias
 const PROGRESS_STEPS = ["lead","negocio","soulIntro","soul","externalIntro","external"];
+const SERVER_STEPS = ["negocio","soulIntro","soul","externalIntro","external"]; // só depois do cadastro confirmado
+// se as perguntas mudarem, progresso antigo é descartado em vez de cair na pergunta errada
+const QUIZ_SIG = [SOUL_QUESTIONS.length, EXTERNAL_QUESTIONS.length, NEGOCIO_QUESTIONS.length].join("-");
+const NEGOCIO_PAGES = Math.ceil(NEGOCIO_QUESTIONS.length / 2);
 
-function saveProgress(){
-  try{
-    if(!PROGRESS_STEPS.includes(state.step)){
-      // home/intro: nada a guardar ainda; processing/result: quiz concluído, limpa
-      if(state.step === "processing" || state.step === "result") localStorage.removeItem(PROGRESS_KEY);
-      return;
-    }
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify({
-      savedAt: Date.now(),
-      step: state.step,
-      lead: state.lead,
-      negocio: state.negocio,
-      negocioPage: state.negocioPage,
-      soulAnswers: state.soulAnswers,
-      externalAnswers: state.externalAnswers,
-      soulIdx: state.soulIdx,
-      externalIdx: state.externalIdx
-    }));
-  }catch(e){ /* sem localStorage: segue sem salvar */ }
+// limpeza de versões antigas: a v1 guardava cada resposta completa no aparelho, pra sempre
+try{ localStorage.removeItem("mpm_quiz_submissions"); localStorage.removeItem("mpm_quiz_progress_v1"); }catch(e){}
+
+function novoId(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2,"0")).join("");
+  return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
 }
-function restoreProgress(){
+function soDigitos(s){ return String(s||"").replace(/\D/g,""); }
+function whatsappValido(s){
+  let d = soDigitos(s);
+  if(d.length > 11 && d.indexOf("55") === 0) d = d.slice(2);
+  return d.length === 10 || d.length === 11;
+}
+function emailValido(s){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s||"").trim()); }
+
+function snapshot(){
+  return {
+    v: QUIZ_SIG, savedAt: Date.now(), step: state.step, lead: state.lead,
+    negocio: state.negocio, negocioPage: state.negocioPage,
+    soulAnswers: state.soulAnswers, externalAnswers: state.externalAnswers,
+    soulIdx: state.soulIdx, externalIdx: state.externalIdx,
+    token: state.token, submissionId: state.submissionId
+  };
+}
+let serverTimer = null;
+function saveProgress(){
+  if(!PROGRESS_STEPS.includes(state.step)) return; // home/intro/processing/result: nada a gravar
+  if(!state.token) state.token = novoId();
+  if(!state.submissionId) state.submissionId = novoId();
+  const snap = snapshot();
+  state._savedAt = snap.savedAt;
+  try{ localStorage.setItem(PROGRESS_KEY, JSON.stringify(snap)); }catch(e){}
+  if(SERVER_STEPS.includes(state.step)){
+    clearTimeout(serverTimer);
+    serverTimer = setTimeout(() => saveProgressServer(snap), 800);
+  }
+}
+async function saveProgressServer(snap){
+  try{
+    const { error } = await supabaseClient.rpc("mpm_progresso_salvar", { p_token: snap.token, p_estado: snap });
+    if(error) console.warn("Progresso não salvo no servidor", error);
+    return !error;
+  }catch(e){ console.warn("Progresso não salvo no servidor", e); return false; }
+}
+function clearProgress(){
+  clearTimeout(serverTimer);
+  try{ localStorage.removeItem(PROGRESS_KEY); }catch(e){}
+  if(state.token){
+    supabaseClient.rpc("mpm_progresso_apagar", { p_token: state.token }).then(()=>{}, ()=>{});
+  }
+}
+function limparRespostas(arr, questions){
+  if(!Array.isArray(arr) || arr.length !== questions.length) return null;
+  return arr.map((a, i) => (Number.isInteger(a) && a >= 0 && a < questions[i].options.length) ? a : null);
+}
+function applyProgress(p){
+  if(!p || typeof p !== "object" || p.v !== QUIZ_SIG || !PROGRESS_STEPS.includes(p.step)) return false;
+  if(!(Date.now() - Number(p.savedAt) <= PROGRESS_MAX_AGE)) return false;
+  const l = p.lead || {};
+  state.step = p.step;
+  state.lead = { nome:String(l.nome||""), email:String(l.email||""), whatsapp:String(l.whatsapp||""), instagram:String(l.instagram||""), area:String(l.area||"") };
+  state.negocio = {};
+  if(p.negocio && typeof p.negocio === "object"){
+    NEGOCIO_QUESTIONS.forEach(nq => { if(p.negocio[nq.key] != null) state.negocio[nq.key] = String(p.negocio[nq.key]); });
+  }
+  state.negocioPage = Math.min(Math.max(parseInt(p.negocioPage,10) || 0, 0), NEGOCIO_PAGES - 1);
+  state.soulAnswers = limparRespostas(p.soulAnswers, SOUL_QUESTIONS) || new Array(SOUL_QUESTIONS.length).fill(null);
+  state.externalAnswers = limparRespostas(p.externalAnswers, EXTERNAL_QUESTIONS) || new Array(EXTERNAL_QUESTIONS.length).fill(null);
+  state.soulIdx = Math.min(Math.max(parseInt(p.soulIdx,10) || 0, 0), SOUL_QUESTIONS.length - 1);
+  state.externalIdx = Math.min(Math.max(parseInt(p.externalIdx,10) || 0, 0), EXTERNAL_QUESTIONS.length - 1);
+  state.token = p.token || null;
+  state.submissionId = p.submissionId || null;
+  state._savedAt = Number(p.savedAt);
+  return true;
+}
+function restoreLocal(){
   try{
     const raw = localStorage.getItem(PROGRESS_KEY);
     if(!raw) return;
-    const p = JSON.parse(raw);
-    if(!p || !PROGRESS_STEPS.includes(p.step) || Date.now() - p.savedAt > PROGRESS_MAX_AGE){
-      localStorage.removeItem(PROGRESS_KEY);
+    if(!applyProgress(JSON.parse(raw))) localStorage.removeItem(PROGRESS_KEY);
+  }catch(e){ console.warn("Não foi possível restaurar o progresso", e); }
+}
+async function restoreFromLink(){
+  let token = null;
+  try{ token = new URLSearchParams(location.search).get("retomar"); }catch(e){}
+  if(!token) return;
+  // tira o código da barra de endereço: não fica no histórico nem vai junto se ela compartilhar a página
+  try{ history.replaceState(null, "", location.pathname); }catch(e){}
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) return;
+  try{
+    const { data, error } = await supabaseClient.rpc("mpm_progresso_ler", { p_token: token });
+    if(error || !data){
+      state.flash = "Não encontramos esse progresso. O link pode ter expirado ou o mapa já foi concluído. Você pode começar de novo por aqui.";
       return;
     }
-    state.step = p.step;
-    state.lead = Object.assign(state.lead, p.lead || {});
-    state.negocio = p.negocio || {};
-    state.negocioPage = p.negocioPage || 0;
-    if(Array.isArray(p.soulAnswers) && p.soulAnswers.length === SOUL_QUESTIONS.length) state.soulAnswers = p.soulAnswers;
-    if(Array.isArray(p.externalAnswers) && p.externalAnswers.length === EXTERNAL_QUESTIONS.length) state.externalAnswers = p.externalAnswers;
-    state.soulIdx = Math.min(Math.max(p.soulIdx || 0, 0), SOUL_QUESTIONS.length - 1);
-    state.externalIdx = Math.min(Math.max(p.externalIdx || 0, 0), EXTERNAL_QUESTIONS.length - 1);
-  }catch(e){ console.warn("Não foi possível restaurar o progresso", e); }
+    // mesmo aparelho com progresso mais novo que o do servidor: fica o mais novo
+    if(state.token === token && state._savedAt && Number(data.savedAt) < state._savedAt) return;
+    if(applyProgress(data)){
+      state.token = token;
+      try{ localStorage.setItem(PROGRESS_KEY, JSON.stringify(snapshot())); }catch(e){}
+      state.flash = "Que bom te ver de volta! Você está exatamente onde parou.";
+    }
+  }catch(e){
+    console.warn("Não foi possível carregar o progresso do link", e);
+    state.flash = "Não consegui carregar seu progresso agora. Tente abrir o link de novo em instantes.";
+  }
 }
 // guarda o que ela já digitou nos campos, mesmo antes de clicar em Continuar
 document.addEventListener("input", function(ev){
   const id = ev.target && ev.target.id;
   if(!id) return;
-  if(state.step === "lead" && id.indexOf("f_") === 0){
+  if(state.step === "lead" && id.indexOf("f_") === 0 && id !== "f_site"){
     const get = k => { const el = document.getElementById(k); return el ? el.value : ""; };
     state.lead = { nome:get("f_nome"), email:get("f_email"), whatsapp:get("f_whatsapp"), instagram:get("f_instagram"), area:get("f_area") };
     saveProgress();
@@ -573,23 +689,22 @@ document.addEventListener("input", function(ev){
   }
 });
 
-function saveLocalSubmission(payload){
-  try{
-    const all = JSON.parse(localStorage.getItem("mpm_quiz_submissions")||"[]");
-    all.push(payload);
-    localStorage.setItem("mpm_quiz_submissions", JSON.stringify(all));
-  }catch(e){ console.warn("Não foi possível salvar localmente", e); }
-}
+// envia a resposta final; devolve se deu certo e, se não, o motivo
 async function sendToSupabase(row){
-  if(!SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.indexOf("COLE_AQUI") === 0){
-    console.warn("SUPABASE_ANON_KEY não configurada — a resposta não será enviada ao Supabase.");
-    return;
-  }
   try{
     const { error } = await supabaseClient.from("mpm_respostas").insert(row);
-    if(error) console.warn("Falha ao enviar para o Supabase", error);
+    if(!error) return { ok:true };
+    if(error.code === "23505") return { ok:true }; // já tinha chegado numa tentativa anterior
+    console.warn("Falha ao enviar para o Supabase", error);
+    const msg = String(error.message || "");
+    if(msg.indexOf("limite_de_envios") >= 0) return { ok:false, motivo:"limite" };
+    if(msg.indexOf("email_invalido") >= 0) return { ok:false, motivo:"email" };
+    if(msg.indexOf("whatsapp_invalido") >= 0) return { ok:false, motivo:"whatsapp" };
+    if(msg.indexOf("nome_obrigatorio") >= 0) return { ok:false, motivo:"nome" };
+    return { ok:false, motivo:"rede" };
   }catch(e){
     console.warn("Falha ao enviar para o Supabase", e);
+    return { ok:false, motivo:"rede" };
   }
 }
 
@@ -611,6 +726,85 @@ const App = {
     else if(state.step === "external") el.innerHTML = this.renderQuestion("external");
     else if(state.step === "processing") { el.innerHTML = this.renderProcessing(); this.finish(); }
     else if(state.step === "result") el.innerHTML = this.renderResult();
+    else if(state.step === "sendError") el.innerHTML = this.renderSendError();
+    if(state.flash){
+      el.insertAdjacentHTML("afterbegin", `<div class="flash">${escapeHtml(state.flash)}</div>`);
+      state.flash = null;
+    }
+  },
+
+  renderOutroAparelho(){
+    return `<div class="outro-aparelho"><button class="link-btn" onclick="App.abrirOutroAparelho()">Quer continuar em outro aparelho?</button></div>`;
+  },
+
+  async abrirOutroAparelho(){
+    saveProgress();
+    clearTimeout(serverTimer);
+    const ok = await saveProgressServer(snapshot());
+    const url = `${location.origin}${location.pathname}?retomar=${state.token}`;
+    this._linkUrl = url;
+    const old = document.getElementById("link-overlay");
+    if(old) old.remove();
+    const overlay = document.createElement("div");
+    overlay.className = "overlay";
+    overlay.id = "link-overlay";
+    const wa = `https://wa.me/?text=${encodeURIComponent("Meu link pra continuar o Mapa de Posicionamento Magnético de onde parei: " + url)}`;
+    overlay.innerHTML = ok ? `
+      <div class="admin-panel" style="max-width:520px;">
+        <h2 class="serif" style="margin-top:0;">Continuar em outro aparelho</h2>
+        <p style="color:var(--marrom-suave); font-size:14px; line-height:1.6;">Esse link te leva de volta exatamente pra onde você parou, no celular ou no computador. Ele vale por 30 dias e é só seu: não compartilhe com ninguém.</p>
+        <input class="link-box" type="text" readonly value="${escapeHtml(url)}" onclick="this.select()">
+        <div class="btn-row" style="flex-wrap:wrap; gap:10px;">
+          <button class="pill-btn" onclick="document.getElementById('link-overlay').remove()">Fechar</button>
+          <button class="pill-btn" id="btn-copiar-link" onclick="App.copiarLink()">Copiar link</button>
+          <a class="btn" style="text-decoration:none;" target="_blank" rel="noopener" href="${escapeHtml(wa)}">Enviar pro meu WhatsApp</a>
+        </div>
+      </div>` : `
+      <div class="admin-panel" style="max-width:520px;">
+        <h2 class="serif" style="margin-top:0;">Não consegui gerar o link agora</h2>
+        <p style="color:var(--marrom-suave); font-size:14px;">Parece que a conexão oscilou. Suas respostas continuam salvas neste aparelho. Tente de novo em instantes.</p>
+        <div class="btn-row"><button class="pill-btn" onclick="document.getElementById('link-overlay').remove()">Fechar</button></div>
+      </div>`;
+    document.body.appendChild(overlay);
+  },
+
+  copiarLink(){
+    const btn = document.getElementById("btn-copiar-link");
+    const done = () => { if(btn) btn.innerText = "Copiado!"; };
+    try{
+      navigator.clipboard.writeText(this._linkUrl).then(done, () => { if(btn) btn.innerText = "Selecione o link e copie"; });
+    }catch(e){ if(btn) btn.innerText = "Selecione o link e copie"; }
+  },
+
+  renderSendError(){
+    const m = state.sendError;
+    let titulo = "Não consegui enviar suas respostas";
+    let texto = "A conexão oscilou. Fica tranquila: nenhuma resposta se perdeu, está tudo guardado aqui. É só tentar de novo.";
+    let botoes = `<button class="btn btn-secondary" onclick="App.goTo('external')">Rever minhas respostas</button>
+        <button class="btn" onclick="App.goTo('processing')">Tentar de novo</button>`;
+    if(m === "email" || m === "whatsapp" || m === "nome"){
+      titulo = "Faltou ajustar um dado";
+      texto = m === "email" ? "Parece que o e-mail não está completo. Corrige rapidinho e seguimos." :
+              m === "whatsapp" ? "Parece que o WhatsApp não está completo. Coloca com DDD (ex: 11 99999-9999) e seguimos." :
+              "Faltou o seu nome. Preenche rapidinho e seguimos.";
+      botoes = `<button class="btn" onclick="App.corrigirDados()">Corrigir meus dados</button>`;
+    } else if(m === "limite"){
+      titulo = "Recebemos muitos envios agora";
+      texto = "Por segurança, seguramos novos envios por um tempinho. Suas respostas estão guardadas aqui: tente de novo daqui a pouco, ou chama a Patrícia no WhatsApp.";
+    }
+    return `
+    <div class="card">
+      <div class="brand">
+        <h1 style="font-size:22px;">${escapeHtml(titulo)}</h1>
+      </div>
+      <p style="color:var(--marrom-suave); line-height:1.6; text-align:center;">${escapeHtml(texto)}</p>
+      <div class="btn-row" style="justify-content:center;">${botoes}</div>
+    </div>`;
+  },
+
+  corrigirDados(){
+    state.fixingLead = true;
+    this.goTo("lead");
   },
 
   renderHome(){
@@ -682,23 +876,26 @@ const App = {
       </div>
       <div class="field">
         <label>Nome completo</label>
-        <input id="f_nome" type="text" value="${escapeHtml(l.nome)}" placeholder="Seu nome">
+        <input id="f_nome" type="text" maxlength="120" autocomplete="name" value="${escapeHtml(l.nome)}" placeholder="Seu nome">
       </div>
       <div class="field">
         <label>E-mail</label>
-        <input id="f_email" type="email" value="${escapeHtml(l.email)}" placeholder="voce@email.com">
+        <input id="f_email" type="email" maxlength="160" autocomplete="email" value="${escapeHtml(l.email)}" placeholder="voce@email.com">
       </div>
       <div class="field">
         <label>WhatsApp</label>
-        <input id="f_whatsapp" type="tel" value="${escapeHtml(l.whatsapp)}" placeholder="(DDD) 9 9999-9999">
+        <input id="f_whatsapp" type="tel" maxlength="25" autocomplete="tel" value="${escapeHtml(l.whatsapp)}" placeholder="(DDD) 9 9999-9999">
       </div>
       <div class="field">
         <label>Redes sociais <span class="opt">(coloque o @ das que você mais usa)</span></label>
-        <input id="f_instagram" type="text" value="${escapeHtml(l.instagram)}" placeholder="@seuperfil">
+        <input id="f_instagram" type="text" maxlength="120" value="${escapeHtml(l.instagram)}" placeholder="@seuperfil">
       </div>
       <div class="field">
         <label>Área de atuação / nicho <span class="opt">(opcional)</span></label>
-        <input id="f_area" type="text" value="${escapeHtml(l.area)}" placeholder="ex: moda, consultoria, saúde...">
+        <input id="f_area" type="text" maxlength="120" value="${escapeHtml(l.area)}" placeholder="ex: moda, consultoria, saúde...">
+      </div>
+      <div class="hp" aria-hidden="true">
+        <label>Não preencha este campo <input id="f_site" type="text" tabindex="-1" autocomplete="off"></label>
       </div>
       <div id="lead-error" class="error-msg"></div>
       <div class="btn-row">
@@ -714,11 +911,27 @@ const App = {
     const whatsapp = document.getElementById("f_whatsapp").value.trim();
     const instagram = document.getElementById("f_instagram").value.trim();
     const area = document.getElementById("f_area").value.trim();
+    const err = document.getElementById("lead-error");
     if(!nome || !email || !whatsapp){
-      document.getElementById("lead-error").innerText = "Por favor, preencha nome, e-mail e WhatsApp para continuar.";
+      err.innerText = "Por favor, preencha nome, e-mail e WhatsApp para continuar.";
       return;
     }
+    if(!emailValido(email)){
+      err.innerText = "Confere o e-mail: parece que falta alguma parte (ex: voce@email.com).";
+      return;
+    }
+    if(!whatsappValido(whatsapp)){
+      err.innerText = "Confere o WhatsApp: coloca com DDD (ex: 11 99999-9999).";
+      return;
+    }
+    const hp = document.getElementById("f_site");
+    if(hp && hp.value) state.hp = true; // campo invisível: só robô preenche
     state.lead = { nome, email, whatsapp, instagram, area };
+    if(state.fixingLead){
+      state.fixingLead = false;
+      this.goTo("processing");
+      return;
+    }
     this.goTo("negocio");
   },
 
@@ -733,7 +946,7 @@ const App = {
     const fields = perguntasPagina.map(nq => `
       <div class="field">
         <label>${escapeHtml(nq.label)}</label>
-        <textarea id="ng_${nq.key}" rows="3" placeholder="Escreva aqui...">${escapeHtml(n[nq.key]||"")}</textarea>
+        <textarea id="ng_${nq.key}" rows="3" maxlength="3000" placeholder="Escreva aqui...">${escapeHtml(n[nq.key]||"")}</textarea>
       </div>
     `).join("");
 
@@ -749,7 +962,8 @@ const App = {
         <button class="btn btn-secondary" onclick="App.negocioVoltar()">Voltar</button>
         <button class="btn" onclick="App.submitNegocioPagina()">${ultimaPagina ? "Ir para o quiz" : "Continuar"}</button>
       </div>
-    </div>`;
+    </div>
+    ${this.renderOutroAparelho()}`;
   },
 
   negocioVoltar(){
@@ -816,7 +1030,8 @@ const App = {
           ${ (isSoul && idx === totalQ-1) ? "Ir para etapa 2" : (!isSoul && idx === totalQ-1) ? "Ver meu resultado" : "Próxima" }
         </button>
       </div>
-    </div>`;
+    </div>
+    ${this.renderOutroAparelho()}`;
   },
 
   selectOption(part, i){
@@ -856,6 +1071,8 @@ const App = {
   },
 
   async finish(){
+    if(this._finishing) return;
+    this._finishing = true;
     const soulScores = scoreOf(state.soulAnswers, SOUL_QUESTIONS);
     const externalScores = scoreOf(state.externalAnswers, EXTERNAL_QUESTIONS);
     const soulDominant = dominant(soulScores);
@@ -869,7 +1086,9 @@ const App = {
     const negocioObj = {};
     NEGOCIO_QUESTIONS.forEach(nq => { negocioObj[nq.key] = state.negocio[nq.key] || ""; });
 
+    if(!state.submissionId) state.submissionId = novoId();
     const row = {
+      id: state.submissionId,
       nome: state.lead.nome,
       email: state.lead.email,
       whatsapp: state.lead.whatsapp,
@@ -884,9 +1103,19 @@ const App = {
       externa_complementares: externalComplementares
     };
 
-    saveLocalSubmission(row);
-    await sendToSupabase(row);
+    // robô (campo invisível preenchido) vê o resultado, mas nada é enviado
+    const res = state.hp ? { ok:true } : await sendToSupabase(row);
+    this._finishing = false;
 
+    if(!res.ok){
+      // nada se perde: o progresso continua guardado até o envio dar certo
+      state.sendError = res.motivo;
+      state.step = "sendError";
+      this.render();
+      return;
+    }
+
+    clearProgress();
     setTimeout(() => { state.step = "result"; this.render(); }, 600);
   },
 
@@ -1037,8 +1266,10 @@ const App = {
           docCell = `<span style="color:#B9A88F;">gerando…</span>`;
         }
       }
-      const almaComp = (s.alma_complementares || []).map(([a]) => a);
-      const externaComp = (s.externa_complementares || []).map(([a]) => displayName(a));
+      // linha malformada não pode derrubar o painel inteiro
+      const primeiro = x => Array.isArray(x) ? x[0] : x;
+      const almaComp = (Array.isArray(s.alma_complementares) ? s.alma_complementares : []).map(x => String(primeiro(x) ?? ""));
+      const externaComp = (Array.isArray(s.externa_complementares) ? s.externa_complementares : []).map(x => displayName(String(primeiro(x) ?? "")));
       const compCell = [...almaComp, ...externaComp].slice(0, 4).map(escapeHtml).join(", ") || "—";
 
       return `
@@ -1101,11 +1332,14 @@ const App = {
     const headers = ["nome","email","whatsapp","instagram","area","alma_dominante","alma_scores","alma_complementares","externa_dominante","externa_scores","externa_complementares","created_at"];
     const csv = [headers.join(",")].concat(
       all.map(s => headers.map(h => {
-        const v = typeof s[h] === "object" ? JSON.stringify(s[h]) : (s[h]||"");
-        return `"${String(v).replace(/"/g,'""')}"`;
+        const v = (s[h] !== null && typeof s[h] === "object") ? JSON.stringify(s[h]) : (s[h] ?? "");
+        let txt = String(v);
+        // impede fórmula escondida (=, +, -, @) de rodar quando abrir no Excel/Planilhas
+        if(/^[=+\-@\t\r]/.test(txt)) txt = "'" + txt;
+        return `"${txt.replace(/"/g,'""')}"`;
       }).join(","))
     ).join("\n");
-    const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+    const blob = new Blob(["﻿" + csv], {type:"text/csv;charset=utf-8;"});
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = "respostas-mpm-quiz.csv";
@@ -1119,8 +1353,11 @@ const App = {
   }
 };
 
-restoreProgress();
-App.render();
+(async function iniciar(){
+  restoreLocal();
+  await restoreFromLink();
+  App.render();
+})();
 </script>
 </body>
 </html>
