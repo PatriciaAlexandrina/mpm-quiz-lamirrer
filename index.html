@@ -395,12 +395,17 @@
   }
   .admin-link{
     position:fixed;
-    bottom:10px;
-    right:14px;
-    font-size:11px;
-    color:#C9BBA4;
+    bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+    right:16px;
+    font-size:13px;
+    font-weight:600;
+    color:var(--terracota-escuro);
+    background:rgba(255,255,255,0.92);
+    border:1px solid #D8C9B8;
+    border-radius:999px;
+    padding:9px 16px;
+    box-shadow:0 2px 8px rgba(59,42,32,0.15);
     cursor:pointer;
-    text-decoration:underline;
     z-index:50;
   }
   .overlay{
